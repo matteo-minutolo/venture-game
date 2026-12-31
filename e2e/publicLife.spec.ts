@@ -98,3 +98,67 @@ test('a company that would pay for the player’s face is asked for more, and wh
   expect(euros((await page.getByTestId('public-deals').locator('li').first().textContent())!)).toBe(agreed);
   expect(errors).toEqual([]);
 });
+
+test('an offer that waits is on the page too, with who makes it and how much; talked about from there, it is on the table at once', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeOffer');
+  await openPublicLife(page);
+  const offers = page.getByTestId('public-offers'), offer = offers.getByTestId('public-offer'), first = euros((await offer.locator('.public-price').textContent())!);
+  await expect(offers).not.toContainText('nessuna offerta');
+  await expect(page.getByTestId('public-now')).toContainText('ti offre');
+  await offer.getByRole('button', { name: /^Accetta l’offerta/ }).click();
+  await isWhole(page);
+  await page.keyboard.press('Escape');
+  await offer.getByRole('button', { name: /^Tratta con / }).click();
+  await expect(asked(page).getByTestId('bargain')).toContainText(/Offre €\s[\d.]+ al mese/);
+  expect(euros((await asked(page).getByTestId('bargain').textContent())!)).toBe(first);
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: /^Decisioni/ }).click();
+  await expect(page.getByTestId('life-card')).toHaveCount(0);
+  await openPublicLife(page);
+  await offer.getByRole('button', { name: /^Rifiuta l’offerta/ }).click();
+  await asked(page).getByRole('button', { name: 'Rifiuta', exact: true }).click();
+  await expect(offers).toContainText('Oggi non c’è nessuna offerta.');
+  expect(errors).toEqual([]);
+});
+
+test('the player asks to be paid by a company of theirs: the card says how much, has nothing to press, and the others decide', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'popular');
+  await page.getByRole('link', { name: 'Portafoglio', exact: true }).click();
+  await page.locator('.company-link').first().click();
+  const panel = page.getByTestId('company-faces');
+  await panel.getByRole('button', { name: 'Fai tu la pubblicità' }).click();
+  await asked(page).getByRole('radio', { name: /^Fatti pagare/ }).check();
+  await pay(page).fill('200');
+  await isWhole(page);
+  await asked(page).getByRole('button', { name: 'Firma' }).click();
+  const card = page.getByTestId('motion-card');
+  await expect(card).toContainText(/Chiedi €\s200 al mese per fare tu la pubblicità dell’azienda\./);
+  await expect(card).toContainText('Qui tu non voti, perché l’affare è anche tuo.');
+  await expect(card.getByRole('button')).toHaveCount(0);
+  await expect(card).not.toContainText('Il tuo voto pesa');
+  await page.getByRole('button', { name: '1 giorno/s' }).click();
+  await expect(card).toHaveCount(0, ANSWER);
+  await expect(panel).toContainText('Tu');
+  await expect(panel).not.toContainText('Hai chiesto un compenso');
+  expect(errors).toEqual([]);
+});
+
+test('whoever goes on after somebody known reads how many follow them, and that the contract is over', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'knownLast');
+  await page.getByRole('button', { name: '1 mese/s' }).click();
+  await page.getByTestId('passage').waitFor({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Continua', exact: true }).click();
+  const yours = page.getByTestId('passage-yours');
+  await expect(yours).toContainText(/Il contratto di pubblicità con .+ finisce\./, ANSWER);
+  await expect(yours).toContainText('Chi seguiva lei per ora non segue te');
+  await page.getByRole('radio', { name: 'Elio' }).check({ force: true });
+  await expect(page.getByTestId('heir-known')).toContainText(/circa un terzo di chi seguiva lei: \d+\smila persone/, ANSWER);
+  const many = /(\d+\smila) persone/.exec((await page.getByTestId('heir-known').textContent())!)![1]!;
+  await page.getByRole('button', { name: 'Continua come Elio' }).click();
+  await openPublicLife(page);
+  await expect(page.locator('.public-private')).toContainText(`Ti seguono ${many} persone, e calano piano`);
+  expect(errors).toEqual([]);
+});

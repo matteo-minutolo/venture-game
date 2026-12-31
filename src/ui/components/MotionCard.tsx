@@ -8,6 +8,7 @@ import { founding } from '../../i18n/founding';
 import { holdingMotions, reshapes } from '../../i18n/group';
 import { feudText } from '../../i18n/houseFeuds';
 import { fill, it } from '../../i18n/it';
+import { publicPage } from '../../i18n/publicPage';
 import { search } from '../../i18n/search';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
@@ -95,6 +96,8 @@ function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
     case 'appointIndependent':
     case 'revokeIndependent':
       return { person: <Named summary={summary} /> };
+    case 'face':
+      return { person: <Named summary={summary} />, pay: <strong className="num">{fmtPay(Number(summary.payM ?? 0))}</strong> };
     case 'acquire':
       return {
         target: summary.targetName === undefined ? t.someTarget : (
@@ -385,10 +388,12 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
   const isBoard = body === 'board';
   const toVote = motion.waitsForMe ? t.waits : t.mayClose;
   const deadline = myVote === null ? toVote : t.deadline;
-  const text = t.motion[kind];
+  // Asked for by whoever would be paid: of the player nothing is said as of somebody else.
+  const isMine = kind === 'face' && proposerId !== null && proposerId === motion.summary.personId;
+  const text = isMine ? { ...t.motion[kind], ...publicPage.company.vote } : t.motion[kind];
   const ofHolding = kind === 'related' || kind === 'reshape' ? kind : null;
-  /** On a deal that is theirs too they do not vote: the others do. */
-  const isOutOfIt = ofHolding !== null && myVote === null && motion.myStake === 0;
+  /** Their vote weighs nothing, because the deal is theirs too, or they have no shares there: the others vote, and there is nothing to press. */
+  const isOutOfIt = !isBoard && myVote === null && motion.myStake === 0, isTheirDeal = ofHolding !== null || kind === 'face';
   const card = useRef<HTMLLIElement>(null);
   const isSought = useStore((s) => s.params.motionId === id);
   useEffect(() => {
@@ -450,7 +455,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           // Nobody votes before the meeting.
           <p className="quiet">{t.notYetMeeting}</p>
         ) : isOutOfIt ? (
-          <p className="quiet num">{holdingMotions.notYou} {fill(holdingMotions.wait, { date: fmtDate(motion.deadlineIso) })}</p>
+          <p className="quiet num">{isTheirDeal ? holdingMotions.notYou : holdingMotions.noVote} {fill(isTheirDeal ? holdingMotions.wait : holdingMotions.by, { date: fmtDate(motion.deadlineIso) })}</p>
         ) : (
           <>
             <div className="ballot-buttons" role="group" aria-label={t.vote}>

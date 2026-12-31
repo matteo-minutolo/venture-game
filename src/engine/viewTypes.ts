@@ -1400,7 +1400,7 @@ export interface SoughtView extends CandidateView {
   /** They would come for nothing, neither pay nor shares: a relative, to lead what is still an idea. */
   asksNothing?: true;
   /** Of who is to lend their face to a company: how known they are and by how many followed, how much they are believed, how well they go with it, and what they may be expected to bring in a year. */
-  face?: { popularity: number; followers: number; belief: Belief; fit: Fit; more: Brings };
+  face?: { popularity: number; followers: number; belief: Belief; fit: Fit; more: Brings; /** What would be left of that to the company, in cents, before they are paid. */ left: Brings };
   /** Of a relative who would be in the advertising of a company of the player's: the other shareholders vote on it. */
   isVoted?: true;
 }
@@ -2088,6 +2088,8 @@ export interface HeirDayView {
   ties?: HouseTieView[];
   /** What was led, chaired or answered for until that day by who has gone. */
   posts: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null }[];
+  /** By how many the one before was followed, and how many of them follow who goes on: none if they are under age. And in whose advertising they were: that is over with who has died, and goes on for who has retired. Absent where there was nothing of it. */
+  known?: { had: number; followers: number; faceOf: CompanyRef[] };
   gone: GoneView;
 }
 
@@ -2267,7 +2269,9 @@ export interface CompanyFacesView {
   /** Why no more may be looked for today; null if they may. */
   block: PublicBlock | PowerBlock | null;
   /** The player themself, who may always do it for nothing: at most what they may be paid a month, what they would bring, and whether the other shareholders vote on it if they are paid. Null while they are one of `deals`, stay private, or may not. */
-  own: { most: Cents; more: Brings; isVoted: boolean } | null;
+  own: { most: Cents; more: Brings; /** What would be left of that to the company, in cents. */ left: Brings; isVoted: boolean } | null;
+  /** It sells nothing yet, so nobody could bring it customers. */
+  isUnsold?: true;
 }
 
 /** The page «Vita pubblica» (query `publicLife`). `isOpen`: false in a game where there is none, and then nothing else says anything. */
@@ -2293,8 +2297,12 @@ export interface PublicLifeView {
   towards: Record<Presence, number>;
   /** For how many months presence is not changed again. */
   restMonths: number;
-  /** On the table; and, for whoever proposes themself, those that would listen today, the most first. */
-  offers: FaceOfferView[];
+  /** Whether a company has ever made them an offer, or taken theirs. */
+  hasHadOffers: boolean;
+  /** Of a game begun before there was any public life, where it is of who is played alone. */
+  isAdded?: true;
+  /** Those that wait: on the table, or as a card of their life (`cardId`), which is answered as such; and, for whoever proposes themself, those that would listen today, the most first. */
+  offers: (FaceOfferView & { cardId?: Id })[];
   listening: FaceOfferView[];
   /** From when somebody would again, for whoever has signed too little ago; null if today. */
   listensIso: string | null;

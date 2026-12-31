@@ -11,7 +11,7 @@ import { beginTalks } from '../src/engine/bargain';
 import { addMonths, dayFromIso } from '../src/engine/calendar';
 import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
-import { offersFor } from '../src/engine/faces';
+import { offersFor, signFace } from '../src/engine/faces';
 import { beginPopularity, popularityWith } from '../src/engine/publicLife';
 import { previewOf } from '../src/engine/groupPreview';
 import { EXEC_AREAS } from '../src/engine/pay';
@@ -997,6 +997,17 @@ export const WORLDS: Record<string, () => World> = {
     const { w, player } = known(), { c, payM } = offersFor(w, player)[0]!, id = newWorkId(w);
     w.player!.lifeCards[id] = { id, defId: 'unVoltoPerUnAnno', personId: null, companyId: c.id, openedDay: w.day, deadlineDay: w.day + 14, cash: balance(w, player), feeM: payM };
     w.player!.lifeLast.unVoltoPerUnAnno = w.day;
+    return w;
+  },
+
+  /** Known by everybody and in the advertising of a company, with a family and a month to live. */
+  knownLast() {
+    const w = dying(atHome()), me = w.playerId!, { publicLife } = w.pack.params;
+    publicLife.reach = 'world';
+    beginPopularity(w);
+    Object.assign(w.player!.publicLife, { presence: 'bold', followers: 112_000 });
+    w.persons[me]!.repPublic = popularityWith(publicLife, 112_000);
+    signFace(w, w.companyIds.find((id) => (publicLife.clients.sectors[w.companies[id]!.sectorId] ?? 0) === 1 && w.companies[id]!.stage === 'mature')!, me, 2_350_00);
     return w;
   },
 

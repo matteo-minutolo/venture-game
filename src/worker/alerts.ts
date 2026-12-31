@@ -139,9 +139,9 @@ export function workToday(w: World): Work {
   for (const { id, companyId, openedDay } of setbacksAwaiting(w, w.playerId!)) {
     if (openedDay === day) work.setbacks.push({ setbackId: id, companyId, companyName: nameOf(w, companyId) });
   }
-  for (const { id, defId, personId, companyId, openedDay } of lifeAwaiting(w, w.playerId!)) {
+  for (const { id, defId, personId, companyId, openedDay, feeM } of lifeAwaiting(w, w.playerId!)) {
     if (openedDay !== day) continue;
-    work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId) });
+    work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId), ...(feeM !== undefined && { payM: feeM }) });
   }
   work.great.days = greatDayViews(w, w.playerId!, 1);
   work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));

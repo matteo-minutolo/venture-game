@@ -21,6 +21,7 @@ import { lastsText, owedOf } from '../components/estate/Due';
 import { FacedLink } from '../components/PersonLink';
 import { bySetbackDeadline, setbackTitle } from '../components/SetbackCard';
 import { sumOf } from '../deals';
+import { useHasPublicLife } from '../reach';
 import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 
@@ -131,6 +132,7 @@ function CanChoose() {
 
 /** The first steps, until the player has taken one. */
 function Begin({ houseId }: { houseId: Id | undefined }) {
+  const hasPublicLife = useHasPublicLife();
   return (
     <Panel title={t.begin}>
       <ol className="steps">
@@ -141,6 +143,7 @@ function Begin({ houseId }: { houseId: Id | undefined }) {
           {t.beginSteps.market} <Link to="market">{t.beginLinks.market}</Link>
         </li>
         {houseId !== undefined && <li>{t.beginSteps.houses} <Link to="family" params={{ houseId }}>{t.beginLinks.houses}</Link></li>}
+        {hasPublicLife && <li>{t.beginSteps.publicLife} <Link to="publicLife">{t.beginLinks.publicLife}</Link></li>}
         <li>{t.beginSteps.time}</li>
       </ol>
     </Panel>

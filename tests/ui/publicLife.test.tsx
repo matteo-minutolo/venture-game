@@ -6,7 +6,12 @@ import type { CommandResult, NewsKind } from '../../src/engine/types';
 import type { CareerView, NewsView, PublicLifeView, SoughtQuery } from '../../src/engine/viewTypes';
 import { NewsLine } from '../../src/ui/components/NewsLine';
 import { SideNav } from '../../src/ui/components/SideNav';
+import { ANSWERS } from '../../src/ui/components/publicLife/offerCards';
 import { peopleText } from '../../src/ui/components/publicLife/words';
+import { Notices } from '../../src/ui/components/Notices';
+import { forgetRemembered } from '../../src/ui/useRemembered';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { PublicLife } from '../../src/ui/screens/PublicLife';
 import { useStore } from '../../src/ui/store';
@@ -16,7 +21,7 @@ import type { Says } from './samples/bargain';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_LED } from './samples/mandate';
 import {
-  FACES_SOUGHT, ME, NO_FACES, NO_PUBLIC_LIFE, OFFER, OFFER_CLASHING, PRIVATE_LIFE, PUBLIC_LIFE, publicIn, WITH_FACE,
+  FACES_SOUGHT, ME, NO_FACES, NO_PUBLIC_LIFE, OFFER, OFFER_CLASHING, OFFER_ON_CARD, PRIVATE_LIFE, PUBLIC_LIFE, publicIn, WITH_FACE,
 } from './samples/publicLife';
 import { soughtIn } from './samples/search';
 import type { CompanyFacesView } from '../../src/engine/viewTypes';
@@ -39,7 +44,7 @@ const all = () => text(document.body);
 const dialog = () => screen.getAllByRole('dialog').at(-1)!;
 const inside = () => within(dialog());
 /** Nothing half said: no word left out of a sentence. */
-const clean = () => expect(all()).not.toMatch(/[{}]|undefined|NaN|null/);
+const clean = () => expect(all()).not.toMatch(/[{}]|undefined|NaN|null\b/);
 
 const LEADS: CareerView = { ...CAREER, posts: [{ companyId: 20, companyName: 'Alfa', kind: 'ceo', area: null, sinceIso: '2026-01-01', attention: 60, payM: 5_000_00, resign: null }] };
 const NOTHING_LED: CareerView = { ...CAREER, posts: [] };
@@ -105,17 +110,29 @@ describe('a private life', () => {
     const g = await page({ life });
     const card = (name: RegExp) => text(radio(name).closest('label')!);
     expect(card(/^Normale/)).toContain('4 punti di attenzione');
-    expect(card(/^Normale/)).toContain('Verso 2.500 follower');
+    expect(card(/^Normale/)).toContain('Verso 2.500 follower, in una decina d’anni');
     expect(card(/^Molto presente/)).toContain('10 punti di attenzione');
     await pick(g, /^Normale/);
     await pick(g, /^Una persona pagata/);
     expect(card(/^Normale/)).toContain('1 punto di attenzione');
     expect(card(/^Normale/)).toContain('€ 500 al mese');
+    // Not that it leaves them more: how much it takes, either way.
+    expect(text(radio(/^Una persona pagata/).closest('label')!)).toContain('Ti prende 1 punto di attenzione invece di 4 punti.');
     expect(all()).toContain('Poi la presenza resta così per 6 mesi.');
     await press(g, 'Comincia così');
     expect(g.commands).toEqual([{ c: 'setProfile', presence: 'normal', care: 'paid' }]);
     expect(screen.getByRole('status').textContent).toContain('Il tuo profilo va avanti da sé');
     expect(screen.getByTestId('public-offers')).toBeTruthy();
+    clean();
+  });
+
+  test('who begins from nothing reads how long it takes; and who has followers how many they are, that they fall, and what keeps them', async () => {
+    await page({ life });
+    expect(all()).toContain('la prima offerta di un’azienda arriva di solito nel terzo o nel quarto anno');
+    cleanup();
+    await page({ life: { ...life, followers: 37_000 } });
+    expect(all()).toContain('Ti seguono 37 mila persone, e calano piano: se vuoi tenerle, scegli una presenza.');
+    expect(all()).not.toContain('Se parti da zero');
     clean();
   });
 
@@ -203,6 +220,67 @@ describe('a public life', () => {
     expect(text(screen.getByTestId('public-offers'))).toContain('Oggi non c’è nessuna offerta');
   });
 
+  test('one that has come as a card of their life waits here too, and is answered here as there', async () => {
+    const life = { ...PUBLIC_LIFE, offers: [OFFER_ON_CARD] }, open = () => page({ life });
+    const g = await open();
+    expect(text(screen.getByTestId('public-offers'))).not.toContain('Oggi non c’è nessuna offerta');
+    expect(text(screen.getByTestId('public-now'))).toContain('Viaggi Mirto ti offre € 1.900 al mese.');
+    await press(g, 'Accetta l’offerta di Viaggi Mirto');
+    for (const what of ['Vuoi fare pubblicità a Viaggi Mirto?', '€ 22.800', '€ 1.406']) expect(text(dialog())).toContain(what);
+    expect(g.commands).toEqual([]);
+    await press(g, 'Firma', inside());
+    expect(g.commands).toEqual([{ c: 'answerLife', cardId: 77, option: 2 }]);
+    expect(within(screen.getByTestId('public-deals')).getAllByRole('listitem')).toHaveLength(3);
+    cleanup();
+    const no = await open();
+    await press(no, 'Rifiuta l’offerta di Viaggi Mirto');
+    await press(no, 'Rifiuta', inside());
+    expect(no.commands).toEqual([{ c: 'answerLife', cardId: 77, option: 0 }]);
+    expect(screen.getByRole('status').textContent).toContain('Hai rifiutato l’offerta di Viaggi Mirto.');
+    cleanup();
+    // To bargain it is put on the table, and the table is there at once.
+    const talk = await open();
+    await press(talk, 'Tratta con Viaggi Mirto');
+    expect(talk.commands).toEqual([{ c: 'answerLife', cardId: 77, option: 1 }]);
+    expect(text(dialog())).toContain('Offre € 1.900 al mese.');
+    await press(talk, /^(Firma|Accetta quello che offre)$/, inside());
+    expect(talk.commands.at(-1)).toEqual({ c: 'signFace', companyId: 92, personId: 1, feeM: 1_900_00 });
+    clean();
+  });
+
+  test('gone in the meantime, it says so and opens nothing', async () => {
+    const g = await page({ life: { ...PUBLIC_LIFE, offers: [OFFER_ON_CARD] }, answers: [{ ok: false, error: 'notFound' }] });
+    await press(g, 'Tratta con Viaggi Mirto');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Questa offerta non c’è più.');
+  });
+
+  test('the cards of offers are answered by the same numbers, whichever it is, in games of before too', () => {
+    for (const defs of [rawFittizioIt.lifeEvents, PUBLIC_CARDS_FOR_OLD_GAMES] as { needs: string[]; options: { always: { k: string; how?: string }[] }[] }[][]) {
+      const offers = defs.filter(({ needs }) => needs.includes('offerWaits'));
+      expect(offers.length).toBeGreaterThan(0);
+      for (const { options } of offers) expect(options.map(({ always }) => always.find(({ k }) => k === 'face')?.how)).toEqual([undefined, 'talks', 'signs']);
+    }
+    expect(ANSWERS).toEqual({ refuse: 0, talk: 1, sign: 2 });
+  });
+
+  test('what was just done is said that day, and not years later', async () => {
+    const g = await page();
+    await press(g, 'Rifiuta l’offerta di Viaggi Mirto');
+    await press(g, 'Rifiuta', inside());
+    expect(all()).toContain('Hai rifiutato l’offerta');
+    act(() => useStore.setState({ header: { ...useStore.getState().header, day: 99_999 } as never }));
+    expect(all()).not.toContain('Hai rifiutato l’offerta');
+  });
+
+  test('where they are nearly as many as they will be it does not say that they are on the way', async () => {
+    const g = await page({ life: { ...PUBLIC_LIFE, followers: 175_000 } });
+    await press(g, 'Cambia');
+    const card = (name: RegExp) => text(inside().getByRole('radio', { name }).closest('label')!);
+    expect(card(/^Normale/)).toContain('Circa 180 mila follower, come oggi');
+    expect(card(/^Molto presente/)).toContain('Verso 360 mila follower, in una decina d’anni');
+  });
+
   test('a conflict with a company of theirs is read before anything is pressed, and again before it is signed', async () => {
     const g = await page({ life: { ...PUBLIC_LIFE, offers: [OFFER_CLASHING] } });
     const said = 'È dello stesso settore di Alfa, che è tua: ti crederebbero meno.';
@@ -285,9 +363,19 @@ describe('a public life', () => {
   test('nobody knows them, and nobody offers: said plainly', async () => {
     await page({ life: { ...PUBLIC_LIFE, popularity: 0, followers: 0, years: [], deals: [], earned: 0, belief: 'high', offers: [], listening: [], moves: [], clients: null } });
     expect(all()).toContain('Ti conosce solo chi lavora con te');
-    expect(text(screen.getByTestId('public-now'))).toContain('Per ora niente: nessuna azienda si è fatta avanti.');
+    expect(text(screen.getByTestId('public-now'))).toContain('Oggi niente. Le aziende si fanno avanti circa una volta l’anno.');
+
     expect(text(screen.getByTestId('public-now'))).toContain('Quasi niente: per ora ci metti solo 4 punti di attenzione.');
     clean();
+  });
+
+  test('until the first offer it says that it takes years, to who begins from nothing; not to who is known already', async () => {
+    const nobody = { ...PUBLIC_LIFE, followers: 0, years: [], deals: [], earned: 0, offers: [], listening: [], moves: [], clients: null, hasHadOffers: false };
+    for (const [popularity, says] of [[0, 'Per ora niente, ed è normale: chi parte da zero riceve la prima offerta di solito nel terzo o nel quarto anno. Intanto non devi fare nulla.'], [3, 'Per ora niente: nessuna azienda si è ancora fatta avanti.']] as const) {
+      await page({ life: { ...nobody, popularity } });
+      expect(text(screen.getByTestId('public-now'))).toContain(says);
+      cleanup();
+    }
   });
 });
 
@@ -327,6 +415,23 @@ describe('where there is none', () => {
     expect(screen.getByRole('link', { name: 'Vita pubblica' })).toBeTruthy();
   });
 
+  test('to who goes on with a game of before it is said once that there is a page more; in a new one never', async () => {
+    const notices = async (life: PublicLifeView) => { cleanup(); useStore.setState(initial, true); const g = game({ life }); render(<Notices />); await g.reply(); await g.reply(); };
+    const notice = () => screen.queryByTestId('added-notice'), old = { ...PRIVATE_LIFE, isAdded: true as const };
+    localStorage.clear();
+    forgetRemembered();
+    await notices(PRIVATE_LIFE);
+    expect(notice()).toBeNull();
+    await notices(old);
+    expect(text(notice()!)).toContain('Se non fai niente, giochi come prima.');
+    fireEvent.click(within(notice()!).getByRole('button', { name: 'Chiudi' }));
+    expect(notice()).toBeNull();
+    await notices(old);
+    expect(notice()).toBeNull();
+    localStorage.clear();
+    forgetRemembered();
+  });
+
   test('the page of a company says nothing of it, and asks nothing', async () => {
     const g = await company({ life: NO_PUBLIC_LIFE });
     expect(screen.queryByTestId('company-faces')).toBeNull();
@@ -346,7 +451,7 @@ describe('somebody known for a company of the player', () => {
     const sent = () => (g.known.sought as never, screen.getByTestId('people-search'));
     expect(text(sent())).toContain('3 persone direbbero di sì');
     const venosta = rows().find((row) => row.textContent!.includes('Carla Venosta'))!;
-    for (const what of ['6,2 milioni', 'Va bene per il settore', 'fra il 2% e il 6%', '€ 21.000 al mese', 'Direbbe di sì.']) expect(text(venosta)).toContain(what);
+    for (const what of ['6,2 milioni', 'Va bene per il settore', 'fra il 2% e il 6%', 'guadagno: circa € 10.000 al mese', '€ 21.000 al mese', 'Direbbe di sì.']) expect(text(venosta)).toContain(what);
     expect(text(sent())).not.toMatch(/verrebbe|Verrebbe|Capacità/);
     clean();
   });
@@ -381,11 +486,33 @@ describe('somebody known for a company of the player', () => {
     await press(g, 'Scegli Carla Venosta');
     expect(text(dialog())).toContain('€ 252.000');
     expect(text(dialog())).toContain('fra il 2% e il 6%');
-    expect(text(dialog())).toContain('È una stima, non una promessa');
+    // Not only what it would sell: what is left of it, and that it costs more.
+    expect(text(dialog())).toContain('Di guadagno, più o meno€ 60.000 – € 180.000');
+    expect(text(dialog())).toContain('Sono stime, non promesse.');
+    expect(text(dialog())).toContain('l’azienda ci rimetterebbe');
     await press(g, 'Firma', inside());
     expect(g.commands).toEqual([{ c: 'signFace', companyId: 20, personId: 803, feeM: 21_000_00 }]);
     expect(screen.queryByTestId('people-search')).toBeNull();
     expect(text(screen.getByTestId('company-faces'))).toContain('Carla Venosta');
+    clean();
+  });
+
+  test('for as much as it would be left with there is no warning; and to one that sells nothing yet it is said that they bring nothing', async () => {
+    const g = await company({ first: 7_000_00 });
+    g.known.sought = soughtIn([], FACES_SOUGHT.map((one) => (one.person.id === 806 ? { ...one, face: { ...one.face!, left: { low: 60_000_00, high: 100_000_00 } } } : one)));
+    await search(g);
+    await press(g, 'Scegli Ugo Berti');
+    expect(text(dialog())).not.toContain('ci rimetterebbe');
+    cleanup();
+    const idea = await company({ first: 7_000_00, faces: { ...NO_FACES, sells: 'good', isUnsold: true } }), nothing = { low: 0, high: 0 };
+    expect(text(screen.getByTestId('company-faces'))).toContain('Non vende ancora niente: per ora una persona nota non le porta clienti.');
+    idea.known.sought = soughtIn([], FACES_SOUGHT.map((one) => ({ ...one, face: { ...one.face!, more: nothing, left: nothing } })));
+    await search(idea);
+    expect(text(screen.getByTestId('people-search'))).toContain('niente');
+    expect(text(screen.getByTestId('people-search'))).not.toContain('0%');
+    await press(idea, 'Scegli Ugo Berti');
+    expect(text(dialog())).toContain('Vendite in più in un annoniente');
+    expect(text(dialog())).toContain('ci rimetterebbe');
     clean();
   });
 
@@ -431,6 +558,23 @@ describe('somebody known for a company of the player', () => {
     await press(g, 'Sciogli il contratto con Tito Marangoni', panel());
     await press(g, 'Sciogli', inside());
     expect(g.commands).toEqual([{ c: 'keepFace', companyId: 20, personId: 804, renews: true }, { c: 'leaveFace', companyId: 20, personId: 804 }]);
+    clean();
+  });
+
+  test('the player as the face of it is spoken to, not of; and what is free is not € 0', async () => {
+    const mine = { ...WITH_FACE.deals[0]!, person: ME, feeM: 0, paid: 0 }, g = await company({ faces: { ...WITH_FACE, own: null, deals: [mine] } }), here = () => text(screen.getByTestId('company-faces'));
+    expect(here()).toContain('Gratis, fino al');
+    expect(here()).toContain('Porti fra l’1,5% e il 4% di vendite in più.');
+    expect(here()).not.toMatch(/€ 0|Non ha/);
+    await press(g, 'Sciogli il contratto con Alfa', panel());
+    expect(text(dialog())).toContain('Smetti di fare pubblicità ad Alfa?');
+    expect(text(dialog())).not.toMatch(new RegExp(`${ME.name}|smette di pagar`));
+    cleanup();
+    const paid = await company({ faces: { ...WITH_FACE, own: null, deals: [{ ...mine, feeM: 200_00, paid: 400_00 }] } });
+    expect(here()).toContain('Finora hai avuto € 400.');
+    await press(paid, 'Sciogli il contratto con Alfa', panel());
+    expect(text(dialog())).toContain('l’azienda smette di pagarti');
+    expect(text(dialog())).toContain('Quello che hai già avuto resta tuo.');
     clean();
   });
 

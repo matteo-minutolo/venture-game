@@ -7,6 +7,7 @@ import { mostImportant } from '../careers';
 import { dayAfterChoosing, dayAfterRetiring, die, goOnAsFirst } from '../dayAfter';
 import { dynastyStory } from '../dynastyStory';
 import { taxNeedOf, worthForTax } from '../estateTax';
+import { facedBy } from '../faces';
 import { giftTerms, mayInherit } from '../gifts';
 import { isHoldingId } from '../holdingIds';
 import { isHolding } from '../holdings';
@@ -188,6 +189,17 @@ const postsLeft = (w: World, id: Id): HeirDayView['posts'] => (w.passing === nul
   ? rolesOf(w, id).flatMap(({ companyId, kind, area }) => (kind === 'director' || kind === 'shareholder' ? [] : [{ ...refOf(w, companyId), kind, area }])).map(({ id: companyId, name: companyName, kind, area }) => ({ companyId, companyName, kind, area }))
   : mostImportant(w.past[id]?.posts ?? []).flatMap(({ companyId, companyName, kind, area, to }) => (to !== w.passing!.day || kind === 'director' ? [] : [{ companyId, companyName, kind, area }])));
 
+/** What of being known goes on, as `passPublic` has it. The contracts of who has died today have ended with them: it is the log that says which. */
+function knownLeft(w: World, id: Id, after: World): Pick<HeirDayView, 'known'> {
+  const had = w.player!.publicLife.followers, { followers } = after.player!.publicLife, faceOf: Id[] = [];
+  if (w.passing === null) faceOf.push(...facedBy(w, id).map((c) => c.id));
+  else for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
+    const { kind, personId, companyId, data } = w.news[i]!;
+    if (kind === 'faceOver' && personId === id && data.how === 'gone' && companyId !== null) faceOf.unshift(companyId);
+  }
+  return had === 0 && faceOf.length === 0 ? {} : { known: { had, followers, faceOf: faceOf.map((companyId) => refOf(w, companyId)) } };
+}
+
 /** Null for who may not retire, or to nobody. `heirId`: whom to; null for the first who may go on. Its one copy of the world says all there is on that page. */
 export function retirementView(w: World, obs: Id, heirId: Id | null = null): RetirementView | null {
   const left = stateOf(w, obs) === null || obs !== w.playerId || !familyGoesOn(w) ? null : dayAfterRetiring(w, heirId);
@@ -216,7 +228,7 @@ function dayOf(w: World, obs: Id, heirId: Id, after: World, parts: readonly Esta
     need: needView(after, heirId, paidLastYear(after), obs), ways: waysOf(after, heirId), pacts: pactWays(after, heirId), houseM: livingCosts(after).house,
     isLeftOut: isLeftOut(after, obs, heirId, parts), value: own?.value ?? 0, tax: own?.tax ?? 0, firstMonth: cashLasts?.months === 0 && cashLasts.tax === undefined ? { comesIn: salaryM, goesOut: livingM } : null,
     others: parts.filter(({ personId }) => personId !== heirId).flatMap(({ personId, value, tax }) => { const person = lifePerson(w, personId); return person === null ? [] : [{ person, value, tax }]; }),
-    ...(ties.length > 0 && { ties }), posts: postsLeft(w, obs), gone: goneView(w, obs, obs, w.day),
+    ...(ties.length > 0 && { ties }), posts: postsLeft(w, obs), ...knownLeft(w, obs, after), gone: goneView(w, obs, obs, w.day),
   };
 }
 

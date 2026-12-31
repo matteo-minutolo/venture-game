@@ -1,6 +1,7 @@
 /** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
-import type { CharacterView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
+import { useCallback, useEffect } from 'react';
+import type { CharacterView, PublicLifeView } from '../../engine/viewTypes';
+import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPay, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { askText } from '../../i18n/family';
 import { groupPage } from '../../i18n/groupPage';
@@ -9,11 +10,13 @@ import { housesPage } from '../../i18n/housesPage';
 import { alliedText, greatDayText } from '../../i18n/greatDays';
 import { lifeCard, lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
-import { useMySex, useTraitsReach } from '../reach';
+import { publicPage } from '../../i18n/publicPage';
+import { useHasPublicLife, useMySex, useTraitsReach } from '../reach';
 import { isBuyoutTold, useStore } from '../store';
 import type { RoundNews, Screen, WorkNews } from '../store';
 import { courseEndText } from '../studyWords';
 import { traitGainedText } from '../traitWords';
+import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
@@ -279,13 +282,14 @@ function CardNotice({ isTogether }: { isTogether: boolean }) {
   const isThere = useStore((s) => s.screen === 'decisions');
   const [first] = isTogether ? all.filter((card) => !card.stopped) : all;
   if (first === undefined) return null;
-  const { person, defId, companyName, stopped } = first;
+  const { person, defId, companyName, payM, stopped } = first;
   const title = lifeCardText(defId, { person, company: companyName })?.title;
+  const text = payM !== undefined && companyName !== null ? fill(publicPage.offers.notice, { company: companyName, pay: fmtPay(payM) }) : title === undefined ? jobs.notice.card : fill(jobs.notice.cardNamed, { title });
   return (
     <div className="notice" data-testid="card-notice">
       <p>
         {person !== null && <span className="notice-face"><PersonFace id={person.id} name={`${person.firstName} ${person.lastName}`} size="row" /></span>}
-        {title === undefined ? jobs.notice.card : fill(jobs.notice.cardNamed, { title })}
+        {text}
         <Stopped is={stopped} />
       </p>
       {!isThere && (
@@ -457,6 +461,25 @@ function RulesNotice() {
   );
 }
 
+/** Tells whoever goes on with a game begun before public life that there is a page more: once, whatever they do with it. */
+function AddedPage({ onTold }: { onTold(): void }) {
+  const life = useSimQuery<PublicLifeView | null>('publicLife').answer?.value, isThere = useStore((s) => s.screen === 'publicLife');
+  const isAdded = life?.isAdded === true && life.presence === 'reserved';
+  useEffect(() => { if (isAdded && isThere) onTold(); }, [isAdded, isThere, onTold]);
+  if (!isAdded || isThere) return null;
+  return (
+    <div className="notice" data-testid="added-notice">
+      <p>{publicPage.added.text}</p>
+      <Link to="publicLife" className="control" onFollow={onTold}>{publicPage.added.open}</Link>
+      <button type="button" className="plain" onClick={onTold}>{t.close}</button>
+    </div>
+  );
+}
+function AddedNotice() {
+  const [isTold, setTold] = useRememberedFlag('public-life-told', false), has = useHasPublicLife(), onTold = useCallback(() => setTold(true), [setTold]);
+  return isTold || !has ? null : <AddedPage onTold={onTold} />;
+}
+
 export function Notices() {
   const hasDecision = useStore((s) => s.stoppedToDecide);
   const news = useStore((s) => s.roundNews);
@@ -473,6 +496,7 @@ export function Notices() {
   return (
     <div className={`notice-place on-${screen}`} role="status">
       <RulesNotice />
+      <AddedNotice />
       {isTogether && <PauseNotice reasons={reasons} opened={opened} />}
       {!isTogether && hasDecision && <DecisionNotice />}
       {!(isTogether && forBid) && <BidNotice />}

@@ -64,18 +64,19 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-5a.md`.
 - **I clienti di una persona nota arrivano una volta sola.** Prima ogni anno se ne aggiungevano altri, per sempre: una piccola azienda dopo dieci anni vendeva fino a sette volte tanto. Se è sbagliata: i testimonial ti sembrano inutili.
 - **Al rinnovo il compenso si rifà da capo.** Così chi cresce guadagna di più senza dover fare niente. Se è sbagliata: ti sorprende trovare un'altra cifra.
 - **La fama negli affari pesa un po' meno sulla popolarità.** E farsi vedere aggiunge meno a chi è già conosciuto. Altrimenti chi è famoso arrivava a più di un milione di follower. Se è sbagliata: sei un grande imprenditore e per strada non ti conosce nessuno.
+- **Chi ha meno di diecimila follower* porta poco o niente alle tue aziende, sotto i cinquemila* niente.** Prima bastava prenderne tre quasi sconosciuti per guadagnarci sempre. Quello che offrono a te non cambia. Se è sbagliata: cerchi un volto che costi poco e non serve a nulla.
 - **Il profilo non rende mai quanto un lavoro.** È un di più. Se è sbagliata: farsi vedere ti sembra tempo perso.
 
 ## Domande per te
 
 - **Dieci o ventimila euro l'anno, per chi parte da niente, ti sembrano una soddisfazione o una mancia?**
-- **Un'offerta o due l'anno: ti interrompono, o ne vorresti di più?**
+- **Circa un'offerta l'anno: ti interrompe, o ne vorresti di più?**
 
 ## Difetti minori lasciati aperti
 
 - Poche aziende già cresciute, che stavano per andare in declino, con tre persone note si salvano, e dopo dieci anni valgono molto di più: tre su 120.
 - Con una presenza normale guadagni quasi la metà di chi si fa vedere sempre, anche se ti segue solo un terzo della gente.
-- La guida dentro il gioco non parla ancora della vita pubblica.
+- Chi ha fra diecimila e centomila follower costa poco, e a un'azienda che vende al pubblico rende quasi sempre più di quello che costa.
 
 ## Rimandato
 

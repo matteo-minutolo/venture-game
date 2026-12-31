@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { addMonths, isoFromDay } from '../../src/engine/calendar';
 import { applyCommand } from '../../src/engine/commands';
+import { facedBy, signFace } from '../../src/engine/faces';
 import { balance, transfer } from '../../src/engine/ledger';
 import { addNews } from '../../src/engine/news';
 import { advanceDay } from '../../src/engine/tick';
@@ -155,6 +156,24 @@ it('retiring says before it is done what is found after, who commands by name, a
   // The others hold what a pact would need: she is told so, if they would agree.
   for (const { company, people } of day.pacts) expect(company.id === holding ? people.length : 1).toBeGreaterThan(0);
   expect(heirDayView(w, daughter, son)).toBeNull();
+}, 60_000);
+
+it('who follows the one before, and in whose advertising they were: how many go on, and whether that is over', () => {
+  const known = (w: World, me: Id) => { Object.assign(w.pack.params.publicLife, { reach: 'world' }); Object.assign(w.player!.publicLife, { presence: 'bold', followers: 120_000 }); signFace(w, w.companyIds[3]!, me, 100_00); return { id: w.companyIds[3]!, name: w.companies[w.companyIds[3]!]!.name }; };
+  {
+    const { w, me, son } = scene(), company = known(w, me);
+    w.persons[me]!.deathDay = w.day + 1;
+    advanceDay(w);
+    const { followers } = w.player!.publicLife, day = heirDayView(w, me, son)!;
+    expect(day.known).toEqual({ had: followers, followers: Math.round(0.33 * followers), faceOf: [company] });
+    expect(facedBy(w, me)).toEqual([]);
+    expect(applyCommand(w, { c: 'chooseHeir', personId: son })).toEqual({ ok: true });
+    expect(w.player!.publicLife.followers).toBe(day.known!.followers);
+  }
+  const { w, me, son } = scene(), none = heirDayView(w, me, son)!, company = known(w, me), day = heirDayView(w, me, son)!;
+  expect([none.known, day.known]).toEqual([undefined, { had: 120_000, followers: 39_600, faceOf: [company] }]);
+  expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementView(w, me)!.tax })).toEqual({ ok: true });
+  expect(facedBy(w, me).map(({ id }) => id)).toEqual([company.id]);
 }, 60_000);
 
 it('a tax owed twice for the same person, one’s own and that of who is no more, is told once', () => {

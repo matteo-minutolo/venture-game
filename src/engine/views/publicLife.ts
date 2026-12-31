@@ -2,9 +2,10 @@
 import { isOnTable } from '../bargain';
 import { everyPerson } from '../beside';
 import { isoFromDay } from '../calendar';
-import { beliefOf, clashOf, facedBy, facesBlock, facesOf, isPaidByOthers, isVoted, faceMarket, moreFrom, nextFaceFrom, offersFor, ownMost, stillOffers } from '../faces';
+import { beliefOf, clashOf, facedBy, facesBlock, facesOf, isPaidByOthers, isVoted, faceMarket, leftFrom, moreFrom, nextFaceFrom, offersFor, ownMost, stillOffers } from '../faces';
 import { yearOfGrowth } from '../financials';
 import { isHolding } from '../holdings';
+import { openLifeCards } from '../lifeEvents';
 import { attentionFor, careFor, followersAt, isPublic, isShown, mayChangeFrom, partsOfMine, popularityOf, popularityStars, pullOfAll, sellsToPublic, towardsBy } from '../publicLife';
 import { rolesOf } from '../roles';
 import { mainPostOf, personRef } from '../teamViews';
@@ -55,12 +56,21 @@ function clientsOf(w: World): PublicLifeView['clients'] {
   return partY <= 0 ? null : { companyId: led.id, companyName: led.name, partY };
 }
 
+/** Of who is played, and not of who came before them: what these have earned is still counted, but nobody has offered them anything for that. */
+function hasHadOffers(w: World): boolean {
+  const { lifeLast, publicLife: { earned }, talks = [] } = w.player!, me = w.playerId!;
+  return w.pack.lifeEvents.some(({ id, needs }) => needs.includes('offerWaits') && lifeLast[id] !== undefined) || talks.some(({ post, personId }) => post.kind === 'face' && personId === me)
+    || facedBy(w, me).some((c) => facesOf(c).some((deal) => deal.personId === me && isPaidByOthers(w, c, deal))) || (earned > 0 && (w.dynasty?.heads.length ?? 1) === 1);
+}
+
 /** Null for who is not played. */
 export function publicLifeView(w: World, obs: Id): PublicLifeView | null {
   const state = stateOf(w, obs);
   if (state === null) return null;
   const { presence, care, followers, earned, years } = state.publicLife, popularity = popularityOf(w, obs), isOpen = isPublic(w) && !state.gameOver;
   const parts = isOpen ? partsOfMine(w) : null, free = mayChangeFrom(w), onTable = (state.talks ?? []).flatMap((one) => (one.post.kind === 'face' && one.personId === obs && isOnTable(w, one) && isOpen && stillOffers(w, one.post.companyId) ? [{ c: w.companies[one.post.companyId]!, ...one }] : []));
+  // An offer that has come as a card of their life waits as much as one that is talked about.
+  const onCards = openLifeCards(w).flatMap(({ id, companyId, feeM, deadlineDay }) => (feeM === undefined || companyId === null || w.companies[companyId] === undefined || !isOpen ? [] : [{ ...faceOfferView(w, w.companies[companyId]!, feeM, deadlineDay), cardId: id }]));
   const listening = isOpen ? offersFor(w, obs).filter(({ c }) => !onTable.some((one) => one.c === c)).slice(0, MOST_LISTENING) : [];
   return {
     isOpen: isPublic(w), popularity: popularityStars(popularity), followers, years: years.map(({ day, popularity: then, followers: had }) => ({ iso: isoFromDay(day), popularity: popularityStars(then), followers: had })),
@@ -68,8 +78,8 @@ export function publicLifeView(w: World, obs: Id): PublicLifeView | null {
     choices: PRESENCES.map((one) => ({ presence: one, attention: attentionFor(w, one, 'self'), attentionPaid: attentionFor(w, one, 'paid'), costM: careFor(w, one) })),
     belief: beliefIn(beliefOf(w, obs)),
     deals: facedBy(w, obs).flatMap((c) => facesOf(c).filter(({ personId }) => personId === obs).map((deal) => ({ ...faceDealView(w, c.id, deal), ...(isPaidByOthers(w, c, deal) && { isRepriced: true as const }) }))),
-    earned, moves: parts === null ? [] : movesOf(w, parts), towards: Object.fromEntries(PRESENCES.map((one) => [one, parts === null ? 0 : towardsBy(w, one, parts)])) as Record<Presence, number>, restMonths: w.pack.params.publicLife.restMonths,
-    listensIso: isOpen && nextFaceFrom(w) > w.day ? isoFromDay(nextFaceFrom(w)) : null, offers: onTable.map(({ c, theirs, until }) => faceOfferView(w, c, theirs.payM, until)), listening: listening.map(({ c, payM }) => faceOfferView(w, c, payM, null)), clients: isOpen ? clientsOf(w) : null,
+    earned, moves: parts === null ? [] : movesOf(w, parts), towards: Object.fromEntries(PRESENCES.map((one) => [one, parts === null ? 0 : towardsBy(w, one, parts)])) as Record<Presence, number>, restMonths: w.pack.params.publicLife.restMonths, hasHadOffers: hasHadOffers(w), ...(w.pack.params.publicLife.reach === 'player' && { isAdded: true as const }),
+    listensIso: isOpen && nextFaceFrom(w) > w.day ? isoFromDay(nextFaceFrom(w)) : null, offers: [...onTable.map(({ c, theirs, until }) => faceOfferView(w, c, theirs.payM, until)), ...onCards], listening: listening.map(({ c, payM }) => faceOfferView(w, c, payM, null)), clients: isOpen ? clientsOf(w) : null,
   };
 }
 
@@ -80,10 +90,11 @@ export function companyFacesView(w: World, obs: Id, companyId: Id): CompanyFaces
   const c = w.companies[companyId], state = stateOf(w, obs);
   if (state === null || state.gameOver || c === undefined || c.ceoId !== obs || isHolding(c) || !isPublic(w)) return null;
   const { faces: { most, years }, clients: { others } } = w.pack.params.publicLife, sold = sellsToPublic(w, c), block = facesBlock(w, c), lent = facedBy(w, obs);
-  const sells: Fit = sold >= SELLS ? 'good' : sold > others ? 'fair' : 'little', mayBe = isShown(w) && block !== 'facesFull' && !lent.includes(c) && lent.length < most && !lent.some((one) => one.sectorId === c.sectorId);
+  const sells: Fit = sold >= SELLS ? 'good' : sold > others ? 'fair' : 'little', mayBe = isShown(w) && block !== 'facesFull' && !lent.includes(c) && lent.length < most && !lent.some((one) => one.sectorId === c.sectorId), mine = moreFrom(w, c, obs);
   return {
     sells, most, years, block, deals: facesOf(c).map((deal) => ({ ...faceDealView(w, companyId, deal), more: moreFrom(w, c, deal.personId) })),
-    own: mayBe ? { most: ownMost(w, c, faceMarket(w)), more: moreFrom(w, c, obs), isVoted: isVoted(w, c, obs) } : null,
+    own: mayBe ? { most: ownMost(w, c, faceMarket(w)), more: mine, left: leftFrom(w, c, mine), isVoted: isVoted(w, c, obs) } : null,
+    ...(annualRevenue(c) === 0 && { isUnsold: true as const }),
   };
 }
 

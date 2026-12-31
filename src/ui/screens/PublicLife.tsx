@@ -20,6 +20,7 @@ import { Said } from '../components/Said';
 import { Segmented } from '../components/Segmented';
 import { Stars } from '../components/Stars';
 import { useStore } from '../store';
+import { useSaidToday } from '../useSaidToday';
 import type { PublicLifeView } from '../../engine/viewTypes';
 
 const p = t.profile;
@@ -45,7 +46,7 @@ function PrivateLife({ life, me, onSaid }: { life: PublicLifeView; me: Me; onSai
     <div className="public-private">
       <div className="public-calm">
         <Stage stars={life.popularity} me={me} />
-        <div><h2>{t.private.title}</h2><p>{t.private.text}</p></div>
+        <div><h2>{t.private.title}</h2><p>{t.private.text}</p>{life.followers > 0 ? <p className="num public-fading">{fill(t.private.fading, { n: peopleText(life.followers) })}</p> : !life.hasHadOffers && life.popularity < 2 && <p className="quiet">{t.private.fromNothing}</p>}</div>
       </div>
       <ProfileChoice life={life} draft={draft} onDraft={setDraft} />
       <div className="public-begin">
@@ -124,7 +125,7 @@ type Side = 'mine' | 'popular';
 const SIDES = (['mine', 'popular'] as const).map((value) => ({ value, label: t.views[value] }));
 
 export function PublicLife() {
-  const known = usePublicLife(), [side, setSide] = useState<Side>('mine'), [said, setSaid] = useState<string | null>(null);
+  const known = usePublicLife(), [side, setSide] = useState<Side>('mine'), [said, setSaid] = useSaidToday();
   // While it is not known, and in a game that has none of it, there is nothing to say.
   if (known === null || !known.life.isOpen) return <section className="screen"><header className="screen-head"><h1>{t.title}</h1></header></section>;
   const { life, me } = known;

@@ -18,13 +18,18 @@ export const isChanged = (life: PublicLifeView, { presence, care }: Draft): bool
 export const restsText = ({ changesIso, restMonths }: PublicLifeView): string =>
   (changesIso !== null ? fill(t.fresh, { date: fmtDate(changesIso) }) : fill(t.rests, { months: restMonths === 1 ? t.month : fill(t.months, { n: fmtNumber(restMonths) }) }));
 
+/** So near to where they are going, as a part of it, that they are there. */
+const NEARLY = 0.1;
 function towardsText({ followers, towards }: PublicLifeView, presence: Presence): string {
   if (presence === 'reserved') return followers > 0 ? t.losing : t.noFollowers;
-  return fill(t.towards, { followers: followersText(towards[presence]) });
+  const to = towards[presence];
+  // Where they are nearly there already nothing is to come in ten years.
+  return fill(Math.abs(to - followers) <= NEARLY * to ? t.stays : t.towards, { followers: followersText(to) });
 }
 
 export function ProfileChoice({ life, draft, onDraft }: { life: PublicLifeView; draft: Draft; onDraft(draft: Draft): void }) {
-  const name = useId(), isFresh = life.changesIso !== null, { costM = 0 } = life.choices.find(({ presence }) => presence === draft.presence) ?? {};
+  const name = useId(), isFresh = life.changesIso !== null, { costM = 0, attention = 0, attentionPaid = 0 } = life.choices.find(({ presence }) => presence === draft.presence) ?? {};
+  const points = (n: number) => (n === 1 ? t.point : fill(t.points, { n: fmtNumber(n) })), help = { pay: fmtPay(costM), paid: points(attentionPaid), self: points(attention) };
   return (
     <div className="profile-choice">
       <fieldset>
@@ -54,7 +59,7 @@ export function ProfileChoice({ life, draft, onDraft }: { life: PublicLifeView; 
             {PROFILE_CARES.map((care) => (
               <label key={care}>
                 <input type="radio" name={`${name}-care`} checked={draft.care === care} onChange={() => onDraft({ ...draft, care })} />
-                <span><b>{t.cares[care]}</b> <span className="quiet">{care === 'self' ? t.careHelp.self : costM === 0 ? t.careHelp.paidFree : fill(t.careHelp.paid, { pay: fmtPay(costM) })}</span></span>
+                <span><b>{t.cares[care]}</b> <span className="quiet">{care === 'self' ? t.careHelp.self : fill(costM === 0 ? t.careHelp.paidFree : t.careHelp.paid, help)}</span></span>
               </label>
             ))}
           </div>

@@ -12,6 +12,7 @@ import { fmtNames, fmtNumber } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { fillFamily } from '../../../i18n/surnames';
 import { ageText } from '../family/words';
+import { peopleText } from '../publicLife/words';
 import { LifeFact } from '../person/Life';
 import { PersonFace } from '../person/Portrait';
 import { roleInText } from '../RoleList';
@@ -75,7 +76,7 @@ type Choice = PassingView['choices'][number];
 
 /** What waits, and what has ended: of who has gone nobody inherits what they could do. */
 function Rest({ day, isAlive }: { day: HeirDayView; isAlive: boolean }) {
-  const { gone: { person }, need, tax, isMinor, age, seats, houseM, firstMonth, posts } = day;
+  const { gone: { person }, need, tax, isMinor, age, seats, houseM, firstMonth, posts, known } = day, faces = known?.faceOf ?? [], isOne = faces.length === 1;
   return (
     <>
       <Block title={t.waits} className="block-waits">
@@ -87,6 +88,7 @@ function Rest({ day, isAlive }: { day: HeirDayView; isAlive: boolean }) {
           {firstMonth !== null && <li className="weak" data-testid="first-month">{firstMonthOf(firstMonth)}</li>}
           {houseM > 0 && <li>{fill(t.house, { sum: moneyText(houseM) })}</li>}
           {(['alliance', 'feud'] as const).map((kind) => { const names = (day.ties ?? []).filter((tie) => tie.kind === kind).map((tie) => fillFamily('i {name}', { name: tie.name })); return names.length > 0 && <li key={kind}>{fill(t.houseTies[kind], { names: fmtNames(names) })}</li>; })}
+          {known !== undefined && known.had > 0 && (known.followers > 0 ? <li className="num" data-testid="heir-known">{say(t.known, person.sex, { n: peopleText(known.followers) })}</li> : isMinor && <li data-testid="heir-known">{say(t.knownMinor, person.sex)}</li>)}
           <li>{t.yoursToDo}</li>
           <li>{say(t.friends, person.sex)}</li>
         </ul>
@@ -95,6 +97,7 @@ function Rest({ day, isAlive }: { day: HeirDayView; isAlive: boolean }) {
       <Block title={isAlive ? t.endedRetired : say(t.ended, person.sex)} className="block-ended">
         <ul>
           <li>{posts.length === 0 ? t.noPosts : fill(t.posts, { posts: someOf(posts.map((post) => ({ name: `${lowered(roleInText({ kind: post.kind as JobOffer['kind'], area: post.area }))} di ${post.companyName}` }))) })}</li>
+          {faces.length > 0 && <li>{fill(isAlive ? (isOne ? t.faceStays : t.facesStay) : isOne ? t.faceOver : t.facesOver, { companies: someOf(faces) })}</li>}
           <li>{isAlive ? t.skillsRetired : t.skills}</li>
           <li>{t.offers}</li>
         </ul>

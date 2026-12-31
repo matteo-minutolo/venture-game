@@ -72,6 +72,8 @@ export interface LifeAlert {
   defId: string;
   person: LifePerson | null;
   companyName: string | null;
+  /** What a company offers a month to have them in its advertising, where that is what it is about. */
+  payM?: Cents;
 }
 
 /** What a company has just answered to the player, who had asked for a post; a yes has already given it to them. */

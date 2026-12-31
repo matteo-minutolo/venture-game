@@ -142,11 +142,16 @@ test('a trait is discovered the day after two people begin to work together', as
   const seats = page.getByTestId('board-seats');
   // Of the player everything is known from the first moment.
   const others = seats.locator('> li').filter({ hasNotText: 'Il tuo posto' });
-  const before = await others.locator('.trait-badges').count();
-  await page.keyboard.press('1');
-  await expect.poll(() => others.locator('.trait-badges').count(), { timeout: 20_000 }).toBeGreaterThan(before);
-  await page.keyboard.press('Space');
-  await expect(others.locator('.trait-badges')).toHaveCount(await others.count());
+  const known = others.locator('.trait-badges');
+  // Those who sit there for the player are known already, once the marks are there; the others are not.
+  await expect(known).toHaveCount(2);
+  const all = await others.count();
+  expect(all).toBeGreaterThan(2);
+  const first = (await page.getByTestId('date').textContent())!;
+  await runTill(page, async () => (await page.getByTestId('date').textContent()) !== first, '1');
+  // While time runs a page asks again the more seldom the slower the machine is (pace.ts): once it stands still, at once.
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click();
+  await expect(known).toHaveCount(all);
 });
 
 test('a course to its end: it is told in a notice, in the news and among the studies', async ({ page }) => {

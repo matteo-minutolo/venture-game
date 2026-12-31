@@ -163,12 +163,22 @@ export function noteAnswer(w: World, how: AnswerHow, went: 'good' | 'bad'): void
   if (went === 'bad') for (const c of facedBy(w, w.playerId!)) if (!isOurs(w, c)) endBySaid(w, c);
 }
 
-/** Whether something has been said of the player, since that day, that tells on that company: they know it before its accounts do. */
-export const isToldOn = (w: World, personId: Id, c: Company, since: Day): boolean => {
-  if (personId !== w.playerId || w.player === null) return false;
-  // So do they of who is in the advertising of a company of theirs (worldPublic.ts).
-  if (c.faces !== undefined && isOurs(w, c)) for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) if (w.news[i]!.kind === 'publicTalk' && w.news[i]!.companyId === c.id && w.news[i]!.data.face === 1) return true;
-  if (!toldOn(w, personId).includes(c)) return false;
-  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) if ((w.news[i]!.kind === 'publicTalk' || w.news[i]!.kind === 'publicAnswer') && w.news[i]!.personId === personId) return true;
-  return Object.values(w.player.lifeCards).some(({ fact }) => fact !== undefined);
-};
+/**
+ * What there is of late to say of the player, or of who is in the advertising of a company of theirs, that tells on that company and that they know before its accounts do: something waits for their answer, and it may lose customers; or it
+ * loses them, since something said from that day on, of them or of a face of its. Null for nothing: what has ended well, and has taken nothing, there is no need to know.
+ */
+export function toldBy(w: World, personId: Id, c: Company, since: Day): 'waits' | 'mine' | 'face' | null {
+  if (personId !== w.playerId || w.player === null) return null;
+  // It is felt from the month after: of one of before that day no more is to be known.
+  const losesFor = (id: Id) => c.effects?.some(({ saidOf, from }) => saidOf === id && from > since) === true;
+  if (toldOn(w, personId).includes(c)) {
+    if (Object.values(w.player.lifeCards).some(({ fact }) => fact !== undefined)) return 'waits';
+    if (losesFor(personId)) return 'mine';
+  }
+  // Of who is in its advertising (worldPublic.ts), or was when it was said.
+  if (c.effects !== undefined && isOurs(w, c)) for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) {
+    const { kind, companyId, personId: ofId, data } = w.news[i]!;
+    if (kind === 'publicTalk' && companyId === c.id && data.face === 1 && ofId !== null && losesFor(ofId)) return 'face';
+  }
+  return null;
+}

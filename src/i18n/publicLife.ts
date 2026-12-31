@@ -54,7 +54,8 @@ export const said = {
   /** So many times what silence takes. */
   times: { none: 'niente', third: 'un terzo', half: 'la metà', almost: 'quasi lo stesso', same: 'lo stesso', more: 'un po’ di più', halfMore: 'una volta e mezzo', double: 'il doppio' }, ends: 'Ti costa {good} se va bene, {bad} se va male.', endsNone: 'Non ti costa niente se va bene, {bad} se va male.', silence: 'Ti costa quello che hai letto, né più né meno.',
   now: {
-    title: 'Che cosa si dice di te', since: 'dal {date}', was: 'Che cosa si è detto di te', answers: 'Che cosa rispondi', deadline: 'Rispondi entro il {date}. Se non rispondi: «{option}».', answered: '{date}: {what}', again: 'Quello che si perde così non torna da sé.',
+    title: 'Che cosa si dice di te', since: 'dal {date}', was: 'Che cosa si è detto di te', answers: 'Che cosa rispondi', deadline: 'Rispondi entro il {date}. Se non rispondi: «{option}».', answered: '{date}: {what}', again: 'I clienti persi così non tornano da soli.',
+    ended: '{company} ha sciolto il contratto con te.', endedPlain: 'Il contratto con {company} è finito.',
     loses: '{company} vende {part} in meno ogni mese, fino al {date}.', lost: 'Ti è costato circa {n}.', over: 'Adesso non ti costa più niente.', done: 'Hai risposto: qui sotto leggi com’è andata.',
   },
   /** At the foot of the window, on the day of it. */
@@ -64,9 +65,9 @@ export const said = {
     dropped: 'La tua risposta alle critiche non ha convinto, e {company} ha sciolto il tuo contratto per la pubblicità.', droppedPlain: 'Il tuo contratto per la pubblicità con {company} è finito.' },
   /** On the page of a company that the player leads. */
   company: {
-    waits: 'Si parla di te: {company} può perdere clienti. Dipende da che cosa rispondi.', mine: 'Si è parlato di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', mineNew: 'Si è parlato di te.', go: 'Vai a «Vita pubblica»',
+    waits: 'Si parla di te: {company} può perdere clienti. Dipende da che cosa rispondi.', waitsTrades: 'Finché non rispondi non puoi comprare o vendere le sue azioni.', mine: 'Si è parlato di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', go: 'Vai a «Vita pubblica»',
     face: 'Per questo {company} vende {part} in meno ogni mese, fino al {date}.', gone: 'Il contratto è finito.',
-    trades: 'Lo sai prima dei conti: fino al {date} non puoi comprare o vendere le sue azioni.', end: 'Sciogli il contratto', endNote: 'I clienti già persi non tornano. Sciogliendo il contratto, però, l’azienda smette di pagare.', pay: 'Paga ogni mese', lost: 'Vende in meno, ogni mese', until: 'Fino al',
+    trades: 'Lo sai prima dei conti: fino al {date} non puoi comprare o vendere le sue azioni.', end: 'Sciogli il contratto', endNote: 'Sciogliere non ferma questa perdita: dura lo stesso fino al {date}. I clienti già persi non tornano.', pay: 'Paga ogni mese', lost: 'Vende comunque in meno, ogni mese', until: 'Fino al',
   },
 };
 /**

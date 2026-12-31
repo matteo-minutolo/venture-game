@@ -5,7 +5,7 @@
  * neither a random number nor an id of the world, and are the same after a reload. Who may be in a card is in lifeFits.ts. In a game begun before characters nothing comes until the player has chosen one.
  */
 import { learn } from './abilities';
-import { MOST_WEIGHT, note, seenFeeling, setTie } from './bonds';
+import { MOST_WEIGHT, note, seenFeeling, setTie, welcome } from './bonds';
 import { addMonths, ymd } from './calendar';
 import { meet } from './careers';
 import { formTrait } from './children';
@@ -14,7 +14,7 @@ import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
 import { tieByCard } from './houseTies';
-import { isOfHouses } from './lifeCatalogue';
+import { INVITED_METS, isOfHouses } from './lifeCatalogue';
 import type { LifeCardDef, LifeEffect, LifeMoney } from './lifeCatalogue';
 import { bestOf, inOneLook, isInStraits, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
 import type { Subject } from './lifeFits';
@@ -328,12 +328,16 @@ export function stepLifeDay(w: World): void {
 /** Whether a choice about a card that came on that day ends well: neither when it is answered nor what was done since makes another draw of it. */
 const endsWell = (w: World, cameOn: Day, option: number, base: number): boolean => drawFor(w, OUTCOME, cameOn, option) < base;
 
+/** Whoever is met where the player has been invited, and it has gone well, thinks at least so much of them (R325). */
+const WELCOME = 5;
 /** Whom the player gets to know by a choice, from today; null if it brings nobody. */
-function meetSomebody(w: World, effects: readonly LifeEffect[]): Id | null {
+function meetSomebody(w: World, defId: string, effects: readonly LifeEffect[]): Id | null {
   const effect = effects.find(({ k }) => k === 'meets');
   if (effect?.k !== 'meets') return null;
   const metId = drawOne(strangers(w, effect.who), () => 1, (id) => drawFor(w, MET, w.day, id)) ?? null;
-  if (metId !== null) meet(w, metId);
+  if (metId === null) return null;
+  meet(w, metId);
+  if ((INVITED_METS as readonly string[]).includes(effect.who)) welcome(w, metId, defId, WELCOME);
   return metId;
 }
 
@@ -440,7 +444,7 @@ function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): vo
   // There may be nobody left to meet since it came.
   const isGood = endsWell(w, openedDay, option, base) && good.every((e) => e.k !== 'meets' || strangers(w, e.who).length > 0);
   const effects = [...always, ...(isGood ? good : bad)];
-  const metId = meetSomebody(w, effects);
+  const metId = meetSomebody(w, defId, effects);
   // What happened first, then what it has made of them (a tie, a trait), which has news of its own.
   tell(w, 'lifeSettled', card, {
     option, result: isGood ? 'good' : 'bad', by, ...(money !== null && { spent: money.amount }), ...(metId !== null && { metId, met: personName(w, metId) ?? '' }),

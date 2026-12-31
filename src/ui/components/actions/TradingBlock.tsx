@@ -8,9 +8,11 @@ import '../chairDesk.css';
 const t = it.career;
 
 /** Why whoever has, or has left, a post there may not trade its shares now, and what is sure of when they may. */
-function reasonOf({ why, left, dayIso, dayIs, isOfFace }: TradingBlockView, isListed: boolean): string[] {
+function reasonOf({ why, left, dayIso, dayIs, said }: TradingBlockView, isListed: boolean): string[] {
+  // Until they answer there is no day: it may lose nothing.
+  if (said === 'waits') return [t.tradingBlock.inPost.talkWaits, t.tradingWhen.talkWaits];
   const reason = isListed ? why : why === 'atRisk' ? 'atRiskPrivate' : why === 'setbackSettled' ? 'setbackSettledPrivate' : why;
-  const text = t.tradingBlock[left ? 'left' : 'inPost'][isOfFace === true ? 'talkOfFace' : reason];
+  const text = t.tradingBlock[left ? 'left' : 'inPost'][said === 'face' ? 'talkOfFace' : reason];
   if (dayIso !== null && dayIs !== null) return [text, fill(t.tradingWhen[dayIs], { date: fmtDate(dayIso) })];
   return reason === 'quarter' ? [text] : [text, t.tradingWhen[reason === 'setbackSettledPrivate' ? 'setbackSettled' : reason]];
 }

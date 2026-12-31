@@ -797,8 +797,8 @@ export interface RulesView {
 /** `TradingBlock` as the interface has it. */
 export interface TradingBlockView extends Pick<TradingBlock, 'why' | 'left' | 'dayIs'> {
   dayIso: string | null;
-  /** Of `talk`: what is said is of somebody in its advertising, and not of the player. */
-  isOfFace?: true;
+  /** Of `talk`: they have not answered yet, and it may lose nothing (`waits`); or what is said is of somebody in its advertising, and not of the player. */
+  said?: 'waits' | 'face';
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
@@ -854,6 +854,8 @@ export interface NewsView {
   about?: LifePerson | null;
   /** Whom it has brought into the life of the player; `id` null if they are no longer remembered. */
   met?: { id: Id | null; name: string };
+  /** Of an answer given on the very day something was said of them: what was said, which is no entry of its own. */
+  talk?: Record<string, number | string>;
   /** What a choice in their life has changed, if anything. */
   changed?: LifeChange[];
   concernsPlayer: boolean;
@@ -1487,11 +1489,11 @@ export interface TalkView {
   what: SaidAbout;
   sinceIso: string;
   cardId: Id | null;
-  answered: { how: AnswerHow; went: 'good' | 'bad'; dateIso: string; /** Followers who left for it. */ lost: number } | null;
+  answered: { how: AnswerHow; went: 'good' | 'bad'; dateIso: string; /** Followers who left for it. */ lost: number; /** The companies that have ended their contract for it. */ ended: { id: Id; name: string; isReal?: true }[] } | null;
   companies: (SaidLoss & { id: Id; name: string })[];
 }
-/** What is said of somebody that weighs on a company of the player's: of the player themself (`who` null), or of who is in its advertising, whose contract there still is or not (`isThere`), and then what the entry of the log says of it (`told`). `loss` null where it has none, or it is not known yet. */
-export interface CompanySaidView { who: PersonRef | null; sinceIso: string; loss: SaidLoss | null; isThere: boolean; told?: NewsView['data']; /** From when its shares may be traded again, for all that is known of this; null if they may. */ tradesIso: string | null; /** Of the player, who has not answered yet. */ waits?: true }
+/** What is said of somebody that weighs on a company of the player's: of the player themself (`who` null), or of who is in its advertising, whose contract there still is or not (`isThere`), and then what the entry of the log says of it (`told`). `loss` null where it has none, or it is not known yet: of the player there is one only where it loses, or may. */
+export interface CompanySaidView { who: PersonRef | null; sinceIso: string; loss: SaidLoss | null; isThere: boolean; told?: NewsView['data']; /** From when its shares may be traded again, for all that is known of this; null if they may, or where it has no day of its own. */ tradesIso: string | null; /** Of the player, who has not answered yet: until then they may not be traded. */ waits?: true }
 
 export interface LifeOptionView {
   /** The number to answer with, and that of its words. */

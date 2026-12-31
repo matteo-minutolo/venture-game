@@ -37,7 +37,7 @@ describe('every text that names a company', () => {
   const all = [...leaves(bargain, 'bargain'), ...leaves(publicBlocks, 'blocks'), ...leaves(publicPlain, 'plain'), ...leaves(publicNews, 'news'), ...leaves(publicPage, 'page'), ...leaves(saidWords, 'said')].filter(([, text]) => /\{(company|name)\}/.test(text));
   /** Said only of a company the game has made up; of a real one, what stands beside it under `real`. */
   const OF_INVENTED = [
-    'bargain.said.yes', 'bargain.said.halfway', 'bargain.said.stays.us', 'bargain.said.stays.them', 'bargain.said.left', 'news.faceCut.less', 'news.faceCut.nothing', 'news.faceOver.unpaid', 'page.offers.notice', 'page.offers.refuseText',
+    'bargain.said.yes', 'bargain.said.halfway', 'bargain.said.stays.us', 'bargain.said.stays.them', 'bargain.said.left', 'news.faceCut.less', 'news.faceCut.nothing', 'news.faceOver.unpaid', 'page.offers.notice', 'page.offers.refuseText', 'said.notice.dropped',
   ];
   /** Of what a person asks of a company, not a company: people with a real name have their own rules (R310). */
   const OF_PEOPLE = ['bargain.card.gone'];
@@ -45,7 +45,7 @@ describe('every text that names a company', () => {
   test('says only facts, or has another way for a real one', () => {
     expect(all.length).toBeGreaterThan(40);
     expect(all.filter(([, text]) => OF_THE_MIND.test(text)).map(([at]) => at).sort()).toEqual([...OF_INVENTED, ...OF_PEOPLE].sort());
-    const real = [...leaves(bargain.real, ''), ...leaves(publicNews.real, ''), ...leaves(publicPage.real, '')].map(([, text]) => text);
+    const real = [...leaves(bargain.real, ''), ...leaves(publicNews.real, ''), ...leaves(publicPage.real, ''), ['', saidWords.notice.droppedPlain] as const, ['', saidWords.now.endedPlain] as const].map(([, text]) => text);
     expect(real.length).toBeGreaterThanOrEqual(OF_INVENTED.length - 1);
     for (const text of real) expect(text).not.toMatch(OF_THE_MIND);
   });

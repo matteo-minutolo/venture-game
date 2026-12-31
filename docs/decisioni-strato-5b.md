@@ -30,20 +30,20 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 | Una lite di famiglia, un matrimonio finito | non rispondere |
 | Più di quello che è vero | negare |
 
-- **Fino ai prossimi conti non puoi scambiare le azioni di quelle aziende**: lo sai prima degli altri.
+- **Finché non rispondi non puoi scambiare le azioni delle aziende che guidi.** Se perdono clienti, nemmeno fino ai prossimi conti: lo sai prima degli altri. Se non perdono niente, puoi subito.
 
 ### Inviti e porte aperte
 
 - **Arrivano interviste, inviti, premi, un libro, un documentario.** Portano follower, fiducia o una persona nuova. Mai soldi.
-- **Tre inviti possono farti conoscere qualcuno**: chi guida una grande azienda, chi è di una grande famiglia, chi è molto noto. Anche persone vere.
+- **Tre inviti possono farti conoscere qualcuno**: chi guida una grande azienda, chi è di una grande famiglia, chi è molto noto. Anche persone vere. Chi conosci così parte con una buona opinione di te, almeno +5, qualunque sia il vostro carattere.
 - **Essere noti apre due porte, di poco**: chi cerchi per un posto ti ascolta un po' più volentieri, e il primo incontro con qualcuno parte meglio. Nessuno ti fa un prezzo migliore, e gli amici si fanno ancora con il tempo.
 
 ### Gli altri
 
 - **Al massimo sei notizie l'anno*** sui venti* personaggi più noti: contratti, premi, critiche.
-- **Se criticano chi fa pubblicità a una tua azienda**, perdi un po' di clienti e te lo dice un avviso. Il tempo non si ferma. Puoi sciogliere il contratto.
+- **Se criticano chi fa pubblicità a una tua azienda**, perdi un po' di clienti e te lo dice un avviso. Il tempo non si ferma. Puoi sciogliere il contratto, ma quella perdita dura lo stesso.
 - **Persone e aziende vere non vengono mai criticate**, né premiate, e di loro non si dice com'è il carattere.
-- **Nelle partite già cominciate** si può parlare di te, ma non degli altri.
+- **Nelle partite cominciate prima della vita pubblica** si può parlare di te, ma non degli altri. In quelle cominciate con la prima parte, di tutti.
 
 ## Che cosa hanno detto le prove
 
@@ -76,5 +76,4 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-5b.md`.
 
 - Mandare via un dirigente è la cosa di cui si parla più spesso, per chi lo fa di continuo. Per chi non lo fa quasi mai, sono i fallimenti.
 - Le liti di famiglia, le separazioni e i parenti messi troppo in alto, nelle prove di vite normali, non hanno mai fatto parlare. Le abbiamo provate una per una, a mano.
-- Se un'azienda scioglie il tuo contratto perché hai risposto male, lo leggi solo nelle notizie.
-- Conviene un po' sciogliere subito il contratto di chi viene criticato: circa il 5%.
+- **Sciogliere subito il contratto di chi viene criticato non conviene.** La perdita di quei mesi resta, e se ne vanno anche i clienti che quella persona portava: dopo un anno l'azienda vende in media l'1% in meno. Lo abbiamo rimisurato su 196 mondi. Prima qui c'era scritto il contrario.

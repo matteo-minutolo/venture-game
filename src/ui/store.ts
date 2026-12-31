@@ -240,8 +240,8 @@ interface State {
   stoppedForWork: boolean;
   /** The posts offered, and the setbacks, that the player has been told of and has not looked at yet. */
   offerNews: readonly OfferNews[];
-  /** The company whose page is about to open for the first time: its title takes the focus, as those of the steps did. */
-  justFounded: Id | null;
+  /** The company whose page is about to open from where nothing is left for the keyboard, a step of the founding or a notice: its title takes the focus. */
+  landsOn: Id | null;
   /** What whoever goes on after who has just retired has found, until it has been read. */
   justRetired: HeirDayView | null;
   setbackNews: readonly SetbackAlert[];
@@ -358,7 +358,7 @@ const NO_GAME = {
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
-  params: {}, justFounded: null, justRetired: null as HeirDayView | null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, people: FIRST_PEOPLE, dealsTab: 'rounds', commands: 0,
+  params: {}, landsOn: null, justRetired: null as HeirDayView | null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, people: FIRST_PEOPLE, dealsTab: 'rounds', commands: 0,
 } as const;
 
 /** Written in the browser's history, where the screens of earlier games also remain. */
@@ -561,7 +561,7 @@ export const useStore = create<State>()((set, get) => ({
     const result = await carryOut(command);
     if (!result.ok) return { refusal: result.error };
     if (result.companyId === undefined) return { refusal: 'failed' };
-    set({ justFounded: result.companyId });
+    set({ landsOn: result.companyId });
     return { companyId: result.companyId };
   },
 

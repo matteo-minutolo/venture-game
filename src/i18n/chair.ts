@@ -99,7 +99,7 @@ export const chair = {
       setbackSettled: 'Hai saputo di un imprevisto prima degli altri: non potrai comprare o vendere le sue azioni fino ai prossimi conti trimestrali. Al più tardi potrai farlo dal {date}.',
       jobOffer: 'L’azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non potrai comprare o vendere le sue azioni. Al più tardi potrai farlo dal {date}.',
       purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla: finché non si sa come va a finire non potrai comprare o vendere le sue azioni.',
-      talk: 'Si parla di te, e l’azienda ne perde clienti: non potrai comprare o vendere le sue azioni fino ai prossimi conti trimestrali. Al più tardi potrai farlo dal {date}.',
+      talk: 'Si parla di te, e l’azienda può perdere clienti: non potrai comprare o vendere le sue azioni fino ai prossimi conti trimestrali. Al più tardi potrai farlo dal {date}.',
       otherPost: 'Hai anche un altro incarico qui: per comprare e vendere le sue azioni restano i limiti che hai adesso.',
     },
     leaveSeatDone: 'Hai lasciato il consiglio.',

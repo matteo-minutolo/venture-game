@@ -380,10 +380,10 @@ describe('what a real game has shown', () => {
   test('of a company that may not go in it is said so on the map, and one born empty is not said to have any', async () => {
     FakeWorker.answers.groups = [{ ...SMALL_GROUP, nodes: SMALL_GROUP.nodes.slice(0, 1), links: [] }];
     FakeWorker.answers.portfolio = [{ companyId: 22, name: 'Corvo Software', sectorId: 'software', stage: 'seed', listed: false, shares: 100, stake: 0.5, cost: 0, value: { low: 1, high: 1, exact: true }, gainPct: { low: 0, high: 0, exact: true }, byIdea: true }];
-    useStore.setState({ justFounded: null });
+    useStore.setState({ landsOn: null });
     render(<App />);
     await act(() => useStore.getState().startGame('Prova', 7, ANNA));
-    useStore.setState({ justFounded: TOP });
+    useStore.setState({ landsOn: TOP });
     await act(async () => useStore.getState().go('group'));
     await settle();
     expect(document.body.textContent).toContain('Benvenuta, Bruni Holding! Per ora ha solo i suoi soldi');

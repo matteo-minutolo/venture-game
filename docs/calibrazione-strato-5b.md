@@ -76,7 +76,7 @@ Dieci anni, salvo dove è scritto. Fra parentesi, quanto la misura può sbagliar
 | Lo stesso con la propria azienda | da 0,95 a 0,98; la più fortunata 0,99 | 1 |
 | Scambiarle prima che i conti lo dicano | mai riuscito | mai |
 | Trattare male le persone di nascosto, e farsi vedere fra una volta e l'altra, dopo nove anni | 0,86 volte (0,14) chi resta riservato | 1* |
-| Sciogliere subito il contratto di chi viene criticato | 1,04 volte (0,05) chi aspetta | 1,15* |
+| Sciogliere subito il contratto di chi viene criticato | vendite dopo un anno 0,99 volte (0,001) chi lo tiene; valore dell'azienda dopo tre anni 0,99 (0,001). 196 mondi, ognuno giocato due volte: in nessuno, dopo un anno, si vende di più. La misura di prima, su vite intere, diceva 1,04 (0,05): non si distingueva dal caso | 1,15* |
 | **Passare da tutte le porte**: assumere il migliore, sposarsi per soldi, accettare ogni invito | dopo 10 anni 1,08 volte (0,07), dopo 20 anni 1,13 (0,06). A metà strada fra i mondi, 1,00 | 1,15 |
 
 - **«Tutte le porte» è stato deciso su 300 mondi.** Con venti sembrava 1,41, e non si poteva dire. È dentro il limite, ma vicino.

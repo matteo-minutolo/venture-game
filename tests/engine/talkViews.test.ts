@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addMonths, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { facedBy, isOurs, signFace, stepFaces } from '../../src/engine/faces';
+import { mayTrade } from '../../src/engine/inside';
 import { balance, transfer } from '../../src/engine/ledger';
 import { personName } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
@@ -10,7 +11,7 @@ import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { stepTalkMonth } from '../../src/engine/talk';
 import { appointCeo, hireExec, vacate } from '../../src/engine/team';
 import { OTHER_FACTS, WORLD } from '../../src/engine/types';
-import type { Company, Id, LifeCard, PublicFactKind, World } from '../../src/engine/types';
+import type { Company, Id, LifeCard, NewsKind, PublicFactKind, World } from '../../src/engine/types';
 import { addNews } from '../../src/engine/news';
 import { companyView, newsView } from '../../src/engine/views';
 import { lifeCardViews } from '../../src/engine/views/life';
@@ -111,20 +112,62 @@ describe('what is said of who is played', () => {
 
   it('on the page of the company: that it waits, then what it loses, and until when its shares may not be traded', () => {
     const { w, me } = open(), c = led(w, me), { card } = talked(w, c), from = isoFromDay(nextQuarterStart(w.day));
-    expect(said(w, me, c)).toEqual([{ who: null, sinceIso: isoFromDay(card.openedDay), loss: null, isThere: true, tradesIso: from, waits: true }]);
+    expect(said(w, me, c)).toEqual([{ who: null, sinceIso: isoFromDay(card.openedDay), loss: null, isThere: true, tradesIso: null, waits: true }]);
     answer(w, card, 'silent');
     expect(said(w, me, c)[0]).toMatchObject({ who: null, loss: { untilIso: talk(w, me)!.companies[0]!.untilIso }, tradesIso: from });
     expect(said(w, me, c)[0]!.waits).toBeUndefined();
     expect(companyView(w, me, c.id).tradingBlock).toMatchObject({ why: 'talk' });
-    expect(companyView(w, me, c.id).tradingBlock!.isOfFace).toBeUndefined();
+    expect(companyView(w, me, c.id).tradingBlock!.said).toBeUndefined();
     w.day = nextQuarterStart(w.day);
     expect(said(w, me, c)[0]!.tradesIso).toBeNull();
+  });
+
+  it('its shares may not be traded while it waits, for they may lose; and may at once, where it has gone well and the company loses nothing: nothing more is said of it there', () => {
+    const { w, me } = open(), c = led(w, me), { card } = talked(w, c);
+    expect(companyView(w, me, c.id).tradingBlock).toMatchObject({ why: 'talk', said: 'waits' });
+    expect(mayTrade(w, me, c).ok).toBe(false);
+    answer(w, card, 'denies', 1);
+    expect(talk(w, me)!.companies).toEqual([]);
+    expect(said(w, me, c)).toEqual([]);
+    expect(companyView(w, me, c.id).tradingBlock?.why).not.toBe('talk');
+    const bad = open(), own = led(bad.w, bad.me), waits = talked(bad.w, own);
+    answer(bad.w, waits.card, 'denies', 0);
+    expect(companyView(bad.w, bad.me, own.id).tradingBlock).toMatchObject({ why: 'talk' });
+  });
+
+  it('answered on the day it is said, it is one entry of the news, that says what and how it went; on another day the card and the answer are one', () => {
+    for (const days of [0, 3]) {
+      const { w, me } = open(), c = led(w, me), { card } = talked(w, c), day = w.day;
+      w.day += days;
+      answer(w, card, 'explains', 1);
+      const rows = (kinds: NewsKind[] = []) => newsView(w, me, 0, 200, false, kinds).rows.filter(({ kind }) => ['publicTalk', 'publicAnswer', 'lifeSettled'].includes(kind)), of = { fact: card.fact!.kind, name: card.fact!.name };
+      expect(rows().map(({ kind }) => kind)).toEqual(days === 0 ? ['publicAnswer'] : ['publicAnswer', 'publicTalk']);
+      expect(rows(['publicTalk', 'publicAnswer', 'publicPrize'])).toEqual(rows());
+      if (days === 0) expect(rows()[0]!.talk).toMatchObject(of);
+      else expect(rows()[0]!.talk).toBeUndefined();
+      // Whoever asks for what they have chosen in their life finds it there, whole; and the count is that of the rows.
+      expect(rows(['lifeSettled'])).toHaveLength(1);
+      expect(newsView(w, me, 0, 500, false).total).toBe(newsView(w, me, 0, 500, false).rows.length);
+      expect(w.news.filter((n) => n.day >= day && ['publicTalk', 'publicAnswer', 'lifeSettled'].includes(n.kind))).toHaveLength(3);
+    }
+  });
+
+  it('a company that ends their contract for a bad answer is told with it, and only that it is over if it has a real name', () => {
+    for (const isReal of [false, true]) {
+      const { w, me } = open(), c = led(w, me), other = led(w, mkPerson(w).id, 'alimentare');
+      if (isReal) w.identities = { packId: 'x', title: 'x', companies: { [other.id]: { city: null, logo: null } }, personIds: [], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
+      signFace(w, other.id, me, 90_000_00);
+      const { card } = talked(w, c);
+      answer(w, card, 'denies', 0);
+      expect(facedBy(w, me)).toEqual([]);
+      expect(talk(w, me)!.answered!.ended).toEqual([{ id: other.id, name: other.name, ...(isReal && { isReal: true }) }]);
+    }
   });
 
   it('what a choice has done to who follows them, and how much they are believed, is told with what came of it', () => {
     const { w, me } = open(), c = led(w, me), { card } = talked(w, c);
     answer(w, card, 'silent');
-    const changed = newsView(w, me, 0, 20, true).rows.find(({ kind }) => kind === 'lifeSettled')!.changed!;
+    const changed = newsView(w, me, 0, 20, true, ['lifeSettled']).rows[0]!.changed!;
     expect(changed.map(({ what }) => what)).toEqual(expect.arrayContaining(['followers', 'belief']));
     expect(changed.find(({ what }) => what === 'followers')).toMatchObject({ by: -talk(w, me)!.answered!.lost });
   });
@@ -267,7 +310,7 @@ describe('what is said of who is in the advertising of a company of the playerâ€
     expect(of).toMatchObject({ who: { id: who }, isThere: true, loss: { lostM: -effect.growthM!, untilIso: isoFromDay(effect.until) }, tradesIso: isoFromDay(nextQuarterStart(w.day)), told: { fact: 'badChoice', company: theirs.name } });
     // It is of somebody else: nothing is said of the player.
     expect(talk(w, me)).toBeNull();
-    expect(companyView(w, me, mine.id).tradingBlock).toMatchObject({ why: 'talk', isOfFace: true });
+    expect(companyView(w, me, mine.id).tradingBlock).toMatchObject({ why: 'talk', said: 'face' });
     expect(applyCommand(w, { c: 'leaveFace', companyId: mine.id, personId: who })).toEqual({ ok: true });
     // Customers are lost all the same.
     expect(said(w, me, mine)).toMatchObject([{ isThere: false, loss: { lostM: -effect.growthM! } }]);

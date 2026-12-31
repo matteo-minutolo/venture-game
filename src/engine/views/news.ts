@@ -333,6 +333,26 @@ export function newsItem(w: World, obs: Id, n: News, isOwn = true): NewsView {
   };
 }
 
+/**
+ * What was said of the player, the card of their life that asked for an answer, and the answer: of one day it is one thing, told once, by the last of them. Those that say no more than another there is among the kinds asked for are left
+ * out; and by the answer, what was said, if it was on the same day.
+ */
+function saidOnce(w: World, obs: Id, kinds: readonly NewsKind[]): { left: ReadonlySet<Id>; talks: ReadonlyMap<Id, News> } {
+  const left = new Set<Id>(), talks = new Map<Id, News>();
+  if (obs !== w.playerId || (kinds.length > 0 && !kinds.includes('publicAnswer'))) return { left, talks };
+  for (let i = w.news.length - 1; i >= 0; i--) {
+    const { id, kind, day, personId } = w.news[i]!;
+    if (kind !== 'publicAnswer' || personId !== obs) continue;
+    for (let j = i - 1; j >= 0 && w.news[j]!.day === day; j--) {
+      const one = w.news[j]!;
+      if (one.kind === 'publicTalk' && one.personId === obs && one.data.face !== 1) talks.set(id, one);
+      else if (one.kind !== 'lifeSettled' || !one.concernsPlayer || w.pack.lifeEvents.find((def) => def.id === one.data.def)?.facts === undefined) continue;
+      left.add(one.id);
+    }
+  }
+  return { left, talks };
+}
+
 /** Newest first; of the given kinds only, or of all if there are none. */
 export function newsView(
   w: World,
@@ -342,9 +362,9 @@ export function newsView(
   onlyMine: boolean,
   kinds: NewsKind[] = [],
 ): { total: number; rows: NewsView[] } {
-  const told = isTold(w, obs), own = ownFrom(w);
+  const told = isTold(w, obs), own = ownFrom(w), { left, talks } = saidOnce(w, obs, kinds);
   const found = w.news
-    .flatMap((n, i) => ((!onlyMine || (n.concernsPlayer && i >= own)) && (!kinds.length || kinds.includes(n.kind)) && told(n, i) ? [{ n, i }] : []))
+    .flatMap((n, i) => (!left.has(n.id) && (!onlyMine || (n.concernsPlayer && i >= own)) && (!kinds.length || kinds.includes(n.kind)) && told(n, i) ? [{ n, i }] : []))
     .reverse();
   // Who asks for the great families alone reads also what the log has let go of them since: older than all the rest, but for what is of the player.
   const isOfHouses = kinds.length > 0 && kinds.every((kind) => (HOUSE_NEWS as readonly NewsKind[]).includes(kind)), since = w.dynasty?.heads.at(-1)?.from ?? 0;
@@ -354,7 +374,7 @@ export function newsView(
   if (old.length > 0) all = [...all, ...old.reverse()].sort((a, b) => b.n.day - a.n.day);
   const from = Math.max(0, offset);
   const page = all.slice(from, from + Math.max(0, limit));
-  return { total: all.length, rows: page.map(({ n, isOwn }) => newsItem(w, obs, n, isOwn)) };
+  return { total: all.length, rows: page.map(({ n, isOwn }) => ({ ...newsItem(w, obs, n, isOwn), ...(talks.has(n.id) && { talk: { ...talks.get(n.id)!.data } }) })) };
 }
 
 export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {

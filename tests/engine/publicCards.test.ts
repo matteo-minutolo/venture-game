@@ -5,6 +5,9 @@ import rawCards from '../../src/datapacks/fittizio-it/publicEvents.json';
 import rawTexts from '../../src/datapacks/fittizio-it/publicEventTexts.json';
 import { addMonths } from '../../src/engine/calendar';
 import { DataPackError, loadDataPack } from '../../src/engine/datapack';
+import { opinionOf } from '../../src/engine/bonds';
+import { meet } from '../../src/engine/careers';
+import { problemsInSave } from '../../src/engine/save';
 import { houseOf, membersOf } from '../../src/engine/houses';
 import { checkInvariants } from '../../src/engine/invariants';
 import { isMinor, relationOf } from '../../src/engine/kin';
@@ -18,7 +21,7 @@ import { advanceDay } from '../../src/engine/tick';
 import type { Id, Presence, World } from '../../src/engine/types';
 import { annualRevenue } from '../../src/engine/valuation';
 import { newsView } from '../../src/engine/views';
-import { lifeCardViews } from '../../src/engine/views/life';
+import { lifeCardViews, opinionView } from '../../src/engine/views/life';
 import { newWorkId } from '../../src/engine/workIds';
 import { withNames } from '../../src/i18n/lifeEvents';
 import { addFamily, addHouses, mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
@@ -260,7 +263,8 @@ describe('whom one meets', () => {
     reals(w, [real]);
     answer(w, 'ilNomeSulPiatto', 1, 'good');
     expect(w.player!.met[real]).toBe(w.day);
-    expect([JSON.stringify(w.persons[real]), w.bonds[real]]).toEqual([before, undefined]);
+    expect(JSON.stringify(w.persons[real])).toBe(before);
+    expect([opinionView(w, me, real)!.reasons, opinionView(w, me, real)!.tie]).toEqual([[], null]);
     const { lastName, firstName } = w.persons[real]!, told = w.news.filter(({ kind }) => kind === 'lifeSettled');
     expect(told).toHaveLength(1);
     expect(told[0]!.data).toMatchObject({ metId: real, met: `${firstName} ${lastName}`, result: 'good' });
@@ -268,6 +272,30 @@ describe('whom one meets', () => {
     expect(told[0]!.personId).toBeNull();
     expect(newsView(w, me, 0, 5, true, ['lifeSettled']).rows[0]!.met).toMatchObject({ name: `${firstName} ${lastName}` });
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('who is met there begins by thinking well of them, at least a little, whatever the two are like, and it is that evening they have in mind; who is met elsewhere begins as they would', () => {
+    for (const traits of [['avido', 'carismatico'], ['schietto', 'prudente'], ['leale', 'diplomatico'], []]) for (const isReal of [false, true]) {
+      const { w, me } = open();
+      for (const id of w.companyIds) if (annualRevenue(w.companies[id]!) >= 250 * M) w.player!.met[w.companies[id]!.ceoId] = w.day;
+      const theirs = leader(w, 300 * M), elsewhere = mkPerson(w).id;
+      w.persons[me]!.traits = [...traits];
+      // The coldest there may be between two.
+      for (const id of [theirs, elsewhere]) w.persons[id]!.traits = traits.includes('avido') ? ['leale'] : traits.length === 0 ? [] : ['avido'];
+      if (isReal) reals(w, [theirs]);
+      meet(w, elsewhere);
+      const before = opinionView(w, me, elsewhere)!;
+      answer(w, 'ilNomeSulPiatto', 1, 'good');
+      const { value, reasons } = opinionView(w, me, theirs)!;
+      expect(value).toBeGreaterThanOrEqual(5);
+      expect(opinionOf(w, theirs, me)).toBeGreaterThanOrEqual(5);
+      expect(opinionView(w, me, elsewhere)).toEqual(before);
+      if (isReal) expect(reasons).toEqual([]);
+      else if (before.value < 5) expect(reasons[0]).toMatchObject({ kind: 'event', cardId: 'ilNomeSulPiatto' });
+      if (!isReal && traits[0] === 'avido') expect(before.value).toBeLessThan(0);
+      expect(checkInvariants(w)).toEqual([]);
+      expect(problemsInSave(w)).toEqual([]);
+    }
   });
 
   it('nobody where there is nobody left to meet: the card does not come, and one that waits ends as if they had not been there', () => {

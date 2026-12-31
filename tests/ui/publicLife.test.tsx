@@ -456,7 +456,7 @@ describe('what they say of the others', () => {
 describe('what is said of the player', () => {
   const WHAT = LIFE_CARD_SAID.fact!, what = { kind: WHAT.kind, name: WHAT.name, companyName: WHAT.companyName!, about: WHAT.about!, isBeyond: true as const };
   const WAITS: TalkView = { what, sinceIso: '2030-03-01', cardId: LIFE_CARD_SAID.id, answered: null, companies: [] };
-  const OVER: TalkView = { what, sinceIso: '2030-03-01', cardId: null, answered: { how: 'explains', went: 'bad', dateIso: '2030-03-04', lost: 13_500 }, companies: [{ id: 20, name: 'Alfa', lostM: 0.0034, untilIso: '2030-10-01' }] };
+  const OVER: TalkView = { what, sinceIso: '2030-03-01', cardId: null, answered: { how: 'explains', went: 'bad', dateIso: '2030-03-04', lost: 13_500, ended: [] }, companies: [{ id: 20, name: 'Alfa', lostM: 0.0034, untilIso: '2030-10-01' }] };
   const talked = async (talk: TalkView, life = PUBLIC_LIFE) => {
     const g = game({ life: { ...life, talk } });
     g.known.decisions = { life: [LIFE_CARD_SAID] };
@@ -490,9 +490,31 @@ describe('what is said of the player', () => {
   test('once answered: how it went, what it has cost, and what it still costs and until when', async () => {
     await talked(OVER);
     const said = text(screen.getByTestId('public-talk'));
-    for (const one of ['Che cosa si è detto di te', 'Hai spiegato come sono andate le cose, e non è servito.', 'Ti è costato circa 14 mila follower.', 'Alfa vende circa lo 0,3% in meno ogni mese, fino al 1 ott 2030.', 'non torna da sé']) expect(said).toContain(one);
+    for (const one of ['Che cosa si è detto di te', 'Hai spiegato come sono andate le cose, e non è servito.', 'Ti è costato circa 14 mila follower.', 'Alfa vende circa lo 0,3% in meno ogni mese, fino al 1 ott 2030.', 'I clienti persi così non tornano da soli.']) expect(said).toContain(one);
     expect(band().queryByRole('button')).toBeNull();
     clean();
+  });
+
+  test('beside it, who loses customers is called by name, and contracts are spoken of only where there are any', async () => {
+    const risk = () => text(screen.getByTestId('public-now'));
+    await talked(OVER);
+    expect(risk()).toContain('Si è parlato di te, e Alfa perde clienti.');
+    cleanup();
+    await talked({ ...OVER, companies: [...OVER.companies, { ...OVER.companies[0]!, id: 21, name: 'Onda Media' }] });
+    expect(risk()).toContain('Si è parlato di te, e perdono clienti Alfa e Onda Media.');
+    for (const [deals, says] of [[PUBLIC_LIFE.deals, 'Ogni altro contratto pesa.'], [[], 'Con il tempo la fiducia torna.']] as const) {
+      cleanup();
+      await page({ life: { ...PUBLIC_LIFE, talk: null, offers: [], belief: 'fair', deals: [...deals] } });
+      expect(risk()).toContain(`Ti credono un po’ meno di prima. ${says}`);
+      expect(risk().includes('contratto pesa')).toBe(deals.length > 0);
+    }
+  });
+
+  test('a contract that has ended for the answer is told there; of a company with a real name only that it is over', async () => {
+    const answered = { ...OVER.answered!, ended: [{ id: 20, name: 'Alfa' }, { id: 21, name: 'Onda Media', isReal: true as const }] };
+    await talked({ ...OVER, answered, companies: [] });
+    expect(text(screen.getByTestId('public-talk'))).toContain('Alfa ha sciolto il contratto con te.Il contratto con Onda Media è finito.');
+    expect(band().getByRole('link', { name: 'Onda Media' })).toBeTruthy();
   });
 
   test('who has turned private is still told of it, above the one choice they have', async () => {
@@ -519,7 +541,7 @@ describe('what is said that weighs on a company of the player', () => {
     expect(said).toContain('fino al 1 apr 2031 non puoi comprare o vendere le sue azioni');
     await press(g, 'Sciogli il contratto con Tito Marangoni', banner());
     // That it brings nobody back is read before.
-    expect(text(dialog())).toContain('I clienti già persi non tornano.');
+    expect(text(dialog())).toContain('Sciogliere non ferma questa perdita: dura lo stesso fino al 1 ott 2031. I clienti già persi non tornano.');
     await press(g, 'Sciogli', inside());
     expect(g.commands).toEqual([{ c: 'leaveFace', companyId: 20, personId: 804 }]);
     clean();
@@ -534,7 +556,7 @@ describe('what is said that weighs on a company of the player', () => {
   test('of the player, the way to where it is answered', async () => {
     const mine: CompanySaidView = { who: null, sinceIso: '2031-03-01', loss: null, isThere: true, tradesIso: null, waits: true };
     await company({ faces: { ...NO_FACES, said: [mine] } });
-    expect(text(screen.getByTestId('company-said'))).toContain('Si parla di te: Alfa può perdere clienti. Dipende da che cosa rispondi.');
+    expect(text(screen.getByTestId('company-said'))).toContain('Si parla di te: Alfa può perdere clienti. Dipende da che cosa rispondi. Finché non rispondi non puoi comprare o vendere le sue azioni.');
     expect(banner().getByRole('link', { name: 'Vai a «Vita pubblica»' })).toBeTruthy();
   });
 
@@ -552,6 +574,29 @@ describe('what is said that weighs on a company of the player', () => {
     await press(g, 'Sciogli', inside());
     expect(g.commands).toEqual([{ c: 'leaveFace', companyId: 20, personId: 804 }]);
     expect(useStore.getState().done).toMatchObject({ text: 'Tito Marangoni non fa più pubblicità ad Alfa.' });
+  });
+
+  test('said and answered on one day, it is one line of the news: what was said, and how it went', () => {
+    const talk = { fact: 'dismissal', name: 'Ugo Prati', company: 'Alfa' }, news = { id: 1, dateIso: '2031-03-04', kind: 'publicAnswer' as const, companyId: null, companyName: null, personId: ME.id, personName: 'Anna Bruni', acquirer: null, founders: [], concernsPlayer: true, data: { how: 'denies', went: 'good' } };
+    fakeClient();
+    const { container, rerender } = render(<NewsLine news={{ ...news, talk }} />);
+    expect(text(container)).toContain('Hai negato, e se ne parla già meno. Si parla di Ugo Prati, che ha perso il posto in Alfa quando guidavi tu.');
+    rerender(<NewsLine news={news} />);
+    expect(text(container)).not.toContain('Ugo Prati');
+  });
+
+  test('in a game that tells only of the player, who stays private is not told to wait for news of it', async () => {
+    for (const [life, says] of [[{ ...PRIVATE_LIFE, isAdded: true as const }, 'Qui non arriva niente finché la tua vita resta riservata'], [PRIVATE_LIFE, 'Nessuna notizia, per ora.'], [{ ...PUBLIC_LIFE, isAdded: true as const }, 'Nessuna notizia, per ora.']] as const) {
+      const g = game({ life });
+      Object.assign(g.known, { houses: null, news: { total: 0, rows: [] } });
+      useStore.setState({ news: { ...useStore.getState().news, group: 'public' } });
+      render(<NewsScreen />);
+      for (let i = 0; i < 3; i++) await g.reply();
+      expect(all()).toContain(says);
+      expect(screen.queryByRole('link', { name: 'Vai a «Vita pubblica»' }) !== null).toBe(says.startsWith('Qui'));
+      cleanup();
+      useStore.setState(initial, true);
+    }
   });
 
   test('the news have a filter for it, where there is a public life', async () => {

@@ -19,6 +19,7 @@ import { eachOnce, mostImportant } from './careers';
 import { standingBlock } from './chair';
 import { fameOf, fameStars } from './fame';
 import { hasRealName } from './identities';
+import { INVITED_METS } from './lifeCatalogue';
 import { limitsOfPost } from './inside';
 import { abilityView, accessOf } from './knowledge';
 import { EXEC_AREAS } from './pay';
@@ -45,8 +46,12 @@ export function personRef(w: World, id: Id): PersonRef {
 /** What the pages tell of what somebody is like: what the observer has discovered, and whether there is more; nothing of who has a real name (R310). No view asks `traitsSeen` itself. */
 export const traitsTold = (w: World, obs: Id, id: Id): { known: TraitId[]; more: boolean } => (hasRealName(w, id) ? { known: [], more: false } : traitsSeen(w, obs, id));
 
-/** Why somebody thinks what they think, as far as it may be told: of who has a real name not what the two are like, though the figure counts it (R310). */
-export const reasonsToTell = (w: World, personId: Id, reasons = seenOpinion(w, personId)?.reasons ?? []): OpinionReason[] => reasons.filter(({ kind }) => kind !== 'character' || !hasRealName(w, personId));
+/** Why somebody thinks what they think, as far as it may be told: of who has a real name not what the two are like, though the figure counts it (R310), nor that
+ * they have met well where the player was invited (R325). */
+export const reasonsToTell = (w: World, personId: Id, reasons = seenOpinion(w, personId)?.reasons ?? []): OpinionReason[] =>
+  (hasRealName(w, personId) ? reasons.filter(({ kind, cardId }) => kind !== 'character' && !(kind === 'event' && isInvitation(w, cardId))) : reasons);
+const isInvitation = (w: World, cardId: string | null): boolean =>
+  w.pack.lifeEvents.find(({ id }) => id === cardId)?.options.some(({ good }) => good.some((e) => e.k === 'meets' && (INVITED_METS as readonly string[]).includes(e.who))) === true;
 
 /** The traits told of somebody they might choose, or sit with; left out where there is nothing to tell. */
 export function traitsKnown(w: World, obs: Id, id: Id): { traits?: TraitId[] } {

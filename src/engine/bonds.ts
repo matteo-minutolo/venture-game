@@ -169,6 +169,17 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   if (to === w.playerId && weight < 0) fallOut(w, from, bond);
 }
 
+/** They have met the player where that life card has brought the two together, and it went well: they begin by thinking at least so much of them, as it is and as the player may know it, whatever their characters; and it is that evening that they have in mind. */
+export function welcome(w: World, from: Id, cardId: string, least: number): void {
+  const me = w.playerId!, thinks = () => Math.min(opinionOf(w, from, me), seenOpinion(w, from)?.value ?? 0), short = least - thinks();
+  if (short <= 0) return;
+  note(w, from, me, 'event', undefined, { weight: short, cardId });
+  const last = w.bonds[from]?.find((bond) => bond.to === me)?.notes.at(-1);
+  if (last?.[4] !== cardId) return;
+  // Of who is not easy to like the good counts for less.
+  while (thinks() < least && last[2] < MOST_WEIGHT) last[2] += 1;
+}
+
 /** Whoever holds enough against the player to be a rival is one from today; but not who is what they are whatever they hold (`mayTurn`). */
 function fallOut(w: World, from: Id, bond: Bond): void {
   if (bond.tie !== 'rival' && mayTurn(w, from) && isQuarrel(w, bond, plainMinds(w, from, bond.to)) && opinionOf(w, from, bond.to) <= w.pack.params.bonds.ties.rivalAt) setTie(w, from, 'rival', 'affront');

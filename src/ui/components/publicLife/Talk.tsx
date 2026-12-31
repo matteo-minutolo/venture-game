@@ -10,6 +10,7 @@ import { useSimQuery } from '../../useSimQuery';
 import { ProposalButton } from '../ConfirmDialog';
 import { Link } from '../Link';
 import { PersonLink } from '../PersonLink';
+import { Sentence } from '../Sentence';
 import { answerText, costText, lossPart, truthText } from './said';
 import { roughly } from './words';
 
@@ -73,7 +74,7 @@ function Waiting({ talk, onSaid }: { talk: TalkView; onSaid(text: string): void 
 /** `onSaid`: told once it has been answered, for the button that did it is gone. */
 export function Talk({ talk, onSaid }: { talk: TalkView; onSaid(text: string): void }) {
   if (talk.answered === null) return <Waiting talk={talk} onSaid={onSaid} />;
-  const { how, went, dateIso, lost } = talk.answered;
+  const { how, went, dateIso, lost, ended } = talk.answered;
   return (
     <section className="public-talk" data-testid="public-talk">
       <div>
@@ -82,6 +83,7 @@ export function Talk({ talk, onSaid }: { talk: TalkView; onSaid(text: string): v
         <p className="num">{fill(n.answered, { date: fmtDate(dateIso), what: publicNews.publicAnswer[how][went] })}{lost >= 100 && ` ${fill(n.lost, { n: followersText(roughly(lost)) })}`}</p>
       </div>
       <div>
+        {ended.map(({ id, name, isReal }) => <p key={id}><Sentence template={isReal === true ? n.endedPlain : n.ended} words={{ company: <Link to="company" params={{ companyId: id }}>{name}</Link> }} /></p>)}
         {talk.companies.length === 0 ? <p className="quiet">{n.over}</p> : (
           <>
             {talk.companies.map((one) => {

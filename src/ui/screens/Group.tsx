@@ -103,9 +103,9 @@ function Loose({ rows, why, onMove }: { rows: PortfolioRow[]; /** Of those that 
 
 /** The holding that has just been founded, for as long as its birth is on show. */
 function useBorn(): Id | null {
-  const [born] = useState(() => { const id = useStore.getState().justFounded; return id !== null && isHoldingId(id) ? id : null; });
+  const [born] = useState(() => { const id = useStore.getState().landsOn; return id !== null && isHoldingId(id) ? id : null; });
   // The button that founded it has gone, and the keyboard with it: on to what was born.
-  useEffect(() => { if (born !== null) { useStore.setState({ justFounded: null }); focusOnMap(); } }, [born]);
+  useEffect(() => { if (born !== null) { useStore.setState({ landsOn: null }); focusOnMap(); } }, [born]);
   return born;
 }
 

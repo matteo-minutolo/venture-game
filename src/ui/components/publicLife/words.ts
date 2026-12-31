@@ -1,6 +1,6 @@
 /** What the pages of public life say, from what the engine tells of it: nothing here is reckoned that the engine knows better. */
 import type { Cents } from '../../../engine/types';
-import { fmtMoney, fmtNumber, fmtPay, withArticle } from '../../../i18n/format';
+import { fmtMoney, fmtNames, fmtNumber, fmtPay, withArticle } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { peopleText, publicPage as t } from '../../../i18n/publicPage';
 import { fmtPart } from '../search/words';
@@ -66,7 +66,7 @@ export function nowTexts(life: PublicLifeView, clash: string | null): { gain: st
     // An offer waits for them, and is said with what they have already; the rest is told below.
     gain: gains.length === 0 ? n[waits] : gains.slice(0, 2).join(' '),
     // What is said of them is told above, whole.
-    risk: life.talk !== null ? (life.talk.cardId !== null ? n.talked : life.talk.companies.length > 0 ? n.talkedOver : n.again) : clash !== null ? fill(n.clash, { company: clash }) : belief === 'low' ? n.low : belief === 'fair' ? n.fair : deals.length > 0 ? n.second
+    risk: life.talk !== null ? (life.talk.cardId !== null ? n.talked : life.talk.companies.length > 0 ? fill(n.talkedOver[life.talk.companies.length === 1 ? 'one' : 'many'], { companies: fmtNames(life.talk.companies.map(({ name }) => name)) }) : n.again) : clash !== null ? fill(n.clash, { company: clash }) : belief === 'low' ? n.low : belief === 'fair' ? (deals.length > 0 ? n.fair : n.fairAlone) : deals.length > 0 ? n.second
       : fill(n.little, { cost: points === 1 ? n.points.one : fill(n.points.many, { n: fmtNumber(points) }) }),
   };
 }

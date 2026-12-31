@@ -63,15 +63,22 @@ function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
   }
 }
 
+/** What was said of the player, whole. */
+const saidOfMe = (data: NewsView['data']): string => [saidText({ kind: String(data.fact), name: String(data.name), ...(data.company !== undefined && { companyName: String(data.company) }) }), data.beyond === 1 && said.beyond].filter(Boolean).join(' ');
+
 /** What happens in public life, where it is known of whom. */
-function publicTemplateOf({ id, kind, data, personName, companyName, isReal }: NewsView): string | undefined {
+function publicTemplateOf({ id, kind, data, talk, personName, companyName, isReal }: NewsView): string | undefined {
   const isNamed = (personName !== null || data.name !== undefined) && companyName !== null;
   if (kind === 'popularityChanged' && data.stars !== undefined) return publicNews.popularityChanged[data.way === 'down' ? 'down' : 'up'];
   if (kind === 'faceSigned' && isNamed) return Number(data.feeM ?? 0) > 0 ? publicNews.faceSigned.withFee : publicNews.faceSigned.plain;
   if (kind === 'publicTalk' && data.who !== undefined) return saidOfOther({ id, data }, setbackOf(data) !== null);
   if (kind === 'publicPrize' && isNamed) return prizeText(id);
-  if (kind === 'publicTalk' && data.name !== undefined) return [saidText({ kind: String(data.fact), name: String(data.name), ...(data.company !== undefined && { companyName: String(data.company) }) }), data.beyond === 1 && said.beyond].filter(Boolean).join(' ') || undefined;
-  if (kind === 'publicAnswer') return (publicNews.publicAnswer as Record<string, Record<string, string>>)[String(data.how)]?.[String(data.went)];
+  if (kind === 'publicTalk' && data.name !== undefined) return saidOfMe(data) || undefined;
+  if (kind === 'publicAnswer') {
+    const answer = (publicNews.publicAnswer as Record<string, Record<string, string>>)[String(data.how)]?.[String(data.went)];
+    // How it went first: in a list there is one line for it, and what was said may be long.
+    return talk === undefined || answer === undefined ? answer : `${answer} ${saidOfMe(talk)}`;
+  }
   const { faceCut, faceOver } = isReal === true ? { faceCut: publicNews.real.faceCut, faceOver: { ...publicNews.faceOver, ...publicNews.real.faceOver } } : publicNews;
   if (kind === 'faceCut' && isNamed && data.feeM !== undefined) return Number(data.feeM) > 0 ? faceCut.less : faceCut.nothing;
   if (kind === 'faceOver' && isNamed) return (faceOver as Record<string, string>)[String(data.how)];

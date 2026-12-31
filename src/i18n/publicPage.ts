@@ -40,8 +40,8 @@ export const publicPage = {
     /** The same after `doors`, which is something already. */
     offersLater: { notYet: 'Nessuna azienda si è ancora fatta avanti, ed è normale: chi parte da zero riceve la prima offerta di solito nel terzo o nel quarto anno.', nothingYet: 'Nessuna azienda si è ancora fatta avanti.', nothing: 'Oggi non ci sono offerte: arrivano una volta ogni anno o due.' },
     clash: '{company} è del settore di una tua azienda: se firmi, ti crederanno meno.',
-    talked: 'Si parla di te: conta che cosa rispondi, e quando.', talkedOver: 'Si è parlato di te, e chi lavora con il tuo volto perde clienti.', again: 'Si è parlato di te da poco: di solito non succede due volte in un anno.',
-    low: 'Ti credono poco, e i prossimi contratti valgono meno. Con il tempo la fiducia torna.', fair: 'Ti credono un po’ meno di prima. Ogni altro contratto pesa.',
+    talked: 'Si parla di te: conta che cosa rispondi, e quando.', talkedOver: { one: 'Si è parlato di te, e {companies} perde clienti.', many: 'Si è parlato di te, e perdono clienti {companies}.' }, again: 'Si è parlato di te da poco: di solito non succede due volte in un anno.',
+    low: 'Ti credono poco, e i prossimi contratti valgono meno. Con il tempo la fiducia torna.', fair: 'Ti credono un po’ meno di prima. Ogni altro contratto pesa.', fairAlone: 'Ti credono un po’ meno di prima. Con il tempo la fiducia torna.',
     second: 'Poco. Ma con altri contratti ti crederebbero un po’ meno.', little: 'Quasi niente: per ora ci metti solo {cost}.', points: { one: 'un punto di attenzione', many: '{n} punti di attenzione' },
   },
 
@@ -75,6 +75,8 @@ export const publicPage = {
     refuseTitle: 'Rifiuti l’offerta di {company}?', refuseText: '{company} cercherà qualcun altro.', refused: 'Hai rifiutato l’offerta di {company}.',
     propose: 'Proponiti a un’azienda', proposeTitle: 'A chi vuoi proporti?', proposeLead: 'Oggi puoi proporti a queste aziende.', proposeNone: 'Oggi non c’è nessuna azienda a cui proporti. Conta quanta gente ti segue, e quanto ti credono.', proposeLater: 'Hai firmato un contratto da poco: troppa pubblicità stanca. Puoi proporti di nuovo dal {date}.', chooseName: 'Proponiti a {company}', choose: 'Proponiti',
   },
+  /** In the news of a game that tells of public life only what is of who is played, while they stay private. */
+  noNews: 'Qui non arriva niente finché la tua vita resta riservata: in questa partita si racconta solo la tua, non quella degli altri.', noNewsGo: 'Vai a «Vita pubblica»',
   /** Of a company with a real name: that there is an offer, or that there is not any more, and nothing of what it wants or thinks (R324). */
   real: { notice: '{company} ti offre un contratto per la pubblicità: {pay} al mese.', refuseText: 'L’offerta finisce qui.', cut: 'Erano {agreed}.' },
   sign: {

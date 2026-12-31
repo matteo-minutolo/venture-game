@@ -1,5 +1,7 @@
 /** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
 import { useCallback, useEffect } from 'react';
+import type { ReactNode } from 'react';
+import type { Id } from '../../engine/types';
 import type { CharacterView, PublicLifeView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPay, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it, withAd } from '../../i18n/it';
@@ -51,6 +53,11 @@ function DecisionNotice() {
   );
 }
 
+/** To the page of a company: the notice goes away with whoever follows it, and the title of the page has the keyboard. */
+function ToCompany({ id, onFollow, children }: { id: Id; onFollow?(): void; children: ReactNode }) {
+  return <Link to="company" params={{ companyId: id }} className="control" onFollow={() => { onFollow?.(); useStore.setState({ landsOn: id }); }}>{children}</Link>;
+}
+
 type Stage = RoundNews['stage'] | 'closed';
 
 /** Tells of the rounds just opened, about to close or just closed in the player's companies. */
@@ -70,16 +77,7 @@ function RoundNotice({ stage, rounds }: { stage: Stage; rounds: RoundNews[] }) {
         {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
         {fill(t.roundNotice[stage][isOne ? 'one' : 'many'], words)}
       </p>
-      {!isThere && (
-        <Link
-          to={isOne ? 'company' : 'decisions'}
-          params={isOne ? { companyId: first.companyId } : undefined}
-          className="control"
-          onFollow={dismiss}
-        >
-          {isOne ? t.roundNotice.toCompany : t.open}
-        </Link>
-      )}
+      {!isThere && (isOne ? <ToCompany id={first.companyId} onFollow={dismiss}>{t.roundNotice.toCompany}</ToCompany> : <Link to="decisions" className="control" onFollow={dismiss}>{t.open}</Link>)}
       <button type="button" className="plain" onClick={dismiss}>
         {t.close}
       </button>
@@ -127,9 +125,7 @@ function SeatNotices() {
         {fill(text(change, left), { company: companyName, seats: fmtNumber(left) })}
       </p>
       {/* Going there takes the notice away. */}
-      <Link to="company" params={{ companyId }} className="control">
-        {t.seatNotice.toCompany}
-      </Link>
+      <ToCompany id={companyId}>{t.seatNotice.toCompany}</ToCompany>
       <button type="button" className="plain" onClick={() => dismiss(companyId)}>
         {t.close}
       </button>
@@ -362,7 +358,7 @@ function ToldNotice({ news }: { news: Extract<WorkNews, { kind: 'told' }> }) {
     return (
       <div className="notice notice-large" data-testid="buyout-notice">
         <p><strong>{data.how === 'asked' ? groupPage.waits.title : groupPage.waits.answered}</strong> <NewsLine news={news.news} />{news.stopped && <Stopped />}</p>
-        {companyId !== null && <Link to="company" params={{ companyId }} className="control" onFollow={() => dismiss(news.key)}>{data.how === 'asked' ? groupPage.waits.go : groupPage.waits.look}</Link>}
+        {companyId !== null && <ToCompany id={companyId} onFollow={() => dismiss(news.key)}>{data.how === 'asked' ? groupPage.waits.go : groupPage.waits.look}</ToCompany>}
         <button type="button" className="plain" onClick={() => dismiss(news.key)}>{t.close}</button>
       </div>
     );
@@ -414,9 +410,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {one.kind === 'failed' && <TraitSaid marks={one.marks} which={one.companyId} />}
       </p>
       {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'execLet' || one.kind === 'purchase' || one.kind === 'faceSaid' || one.kind === 'faceUnpaid' || one.kind === 'faceDropped' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
-        <Link to="company" params={{ companyId: one.companyId }} className="control">
-          {t.seatNotice.toCompany}
-        </Link>
+        <ToCompany id={one.companyId}>{t.seatNotice.toCompany}</ToCompany>
       ) : !isThere && (
         <Link to="career" className="control">
           {jobs.toCareer}

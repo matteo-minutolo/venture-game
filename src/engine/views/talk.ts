@@ -1,7 +1,8 @@
 /** What the interface reads of what is said (talk.ts, worldPublic.ts): of who is played, and of whoever lends their face to a company of theirs; since when, what it takes, and until when it is felt. */
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart } from '../calendar';
 import { facesOf, isOurs } from '../faces';
-import { isToldOn, toldOn, weightOfFact } from '../talk';
+import { isRealCompany } from '../identities';
+import { toldBy, toldOn, weightOfFact } from '../talk';
 import { openLifeCards } from '../lifeEvents';
 import { sellsToPublic } from '../publicLife';
 import { personRef } from '../teamViews';
@@ -60,6 +61,10 @@ const isOf = (me: Id, kind: News['kind']) => (n: News): boolean => n.kind === ki
 const lostBy = (w: World, day: Day): number =>
   Math.max(0, -Number(/followers:(-?\d+)/.exec(String(lastIn(w, 12, (n) => n.kind === 'lifeSettled' && n.day === day && n.concernsPlayer)?.data.changed))?.[1] ?? 0));
 
+/** Who ended their contract with the player on that day, for what they had answered. */
+const endedOn = (w: World, me: Id, on: Day): { id: Id; name: string; isReal?: true }[] => w.news.flatMap(({ kind, day, personId, companyId, data }) =>
+  (kind !== 'faceOver' || day !== on || personId !== me || data.how !== 'scandal' || companyId === null ? [] : [{ id: companyId, name: w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '', ...(isRealCompany(w, companyId) && { isReal: true as const }) }]));
+
 /** Null while nothing is said of the player, and once it is over: when no company feels it any more, and some weeks after the answer. */
 export function talkView(w: World, me: Id): TalkView | null {
   const { months } = rules(w).talk, card = openLifeCards(w).find(({ fact }) => fact !== undefined);
@@ -73,7 +78,7 @@ export function talkView(w: World, me: Id): TalkView | null {
   const key = Object.entries(w.player!.publicLife.told).find(([one, day]) => day === told.day && one.startsWith(`${kind}:`))?.[0];
   return {
     what: { kind, name: String(name), ...(company !== undefined && { companyName: String(company) }), ...(key !== undefined && aboutOf(w, kind, Number(key.split(':')[1]))), ...(beyond === 1 && { isBeyond: true as const }) },
-    sinceIso: isoFromDay(told.day), cardId: null, answered: { how: answer.data.how as AnswerHow, went: answer.data.went as 'good' | 'bad', dateIso: isoFromDay(answer.day), lost: lostBy(w, answer.day) }, companies,
+    sinceIso: isoFromDay(told.day), cardId: null, answered: { how: answer.data.how as AnswerHow, went: answer.data.went as 'good' | 'bad', dateIso: isoFromDay(answer.day), lost: lostBy(w, answer.day), ended: endedOn(w, me, answer.day) }, companies,
   };
 }
 
@@ -82,20 +87,14 @@ export function saidOnCompany(w: World, me: Id, c: Company): CompanySaidView[] {
   const { talk: { months }, faces: { scandalMonths } } = rules(w), found: CompanySaidView[] = [], tradesFrom = isoFromDay(nextQuarterStart(w.day));
   const mine = talkView(w, me);
   if (mine !== null && toldOn(w, me).includes(c)) {
-    const loss = mine.companies.find(({ id }) => id === c.id), isNew = ofMineSince(w, me, quarterStart(w.day));
-    if (loss !== undefined || mine.cardId !== null || isNew) found.push({ who: null, sinceIso: mine.sinceIso, loss: loss === undefined ? null : { lostM: loss.lostM, untilIso: loss.untilIso }, isThere: true, tradesIso: isNew ? tradesFrom : null, ...(mine.cardId !== null && { waits: true as const }) });
+    const loss = mine.companies.find(({ id }) => id === c.id), isNew = toldBy(w, me, c, quarterStart(w.day)) === 'mine';
+    if (loss !== undefined || mine.cardId !== null) found.push({ who: null, sinceIso: mine.sinceIso, loss: loss === undefined ? null : { lostM: loss.lostM, untilIso: loss.untilIso }, isThere: true, tradesIso: isNew ? tradesFrom : null, ...(mine.cardId !== null && { waits: true as const }) });
   }
   for (let i = w.news.length - 1, from = addMonths(w.day, -Math.max(months, scandalMonths) - 1); i >= 0 && w.news[i]!.day >= from; i--) {
     const { kind, companyId, personId, day, data } = w.news[i]!;
     if (kind !== 'publicTalk' || data.face !== 1 || companyId !== c.id || personId === null || found.some(({ who }) => who?.id === personId)) continue;
     const loss = lossOf(w, c, personId), isNew = day >= quarterStart(w.day);
-    if (loss !== null || isNew) found.push({ who: w.persons[personId] === undefined ? { id: personId, name: String(data.who ?? ''), fameStars: 1 } : personRef(w, personId), sinceIso: isoFromDay(day), loss, told: { ...data }, isThere: facesOf(c).some((one) => one.personId === personId), tradesIso: isNew ? tradesFrom : null });
+    if (loss !== null || isNew) found.push({ who: w.persons[personId] === undefined ? { id: personId, name: String(data.who ?? ''), fameStars: 1 } : personRef(w, personId), sinceIso: isoFromDay(day), loss, told: { ...data }, isThere: facesOf(c).some((one) => one.personId === personId), tradesIso: isNew && loss !== null ? tradesFrom : null });
   }
   return found;
 }
-/** Whether something of the player themself is why they may not trade: said or answered since that day, or still waiting for them. */
-const ofMineSince = (w: World, me: Id, since: Day): boolean =>
-  Object.values(w.player!.lifeCards).some(({ fact }) => fact !== undefined) || (['publicTalk', 'publicAnswer'] as const).some((kind) => { const last = lastIn(w, 6, isOf(me, kind)); return last !== null && last.day >= since; });
-
-/** Whether it is of somebody in its advertising alone that the player knows first what its accounts will say. */
-export const isOfFace = (w: World, me: Id, c: Company): boolean => isToldOn(w, me, c, quarterStart(w.day)) && !(toldOn(w, me).includes(c) && ofMineSince(w, me, quarterStart(w.day)));

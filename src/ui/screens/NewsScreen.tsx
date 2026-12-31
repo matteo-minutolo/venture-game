@@ -2,9 +2,11 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useRef, useState } from 'react';
 import { HOUSE_NEWS, PUBLIC_NEWS } from '../../engine/types';
 import type { NewsKind } from '../../engine/types';
-import type { HousesView, NewsView } from '../../engine/viewTypes';
+import type { HousesView, NewsView, PublicLifeView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { publicPage } from '../../i18n/publicPage';
+import { Link } from '../components/Link';
 import { NewsLine } from '../components/NewsLine';
 import { Segmented } from '../components/Segmented';
 import { NewsAction } from '../components/publicLife/CompanySaid';
@@ -95,6 +97,14 @@ function NewsList({ total, at, group, onScrollTo }: ListProps) {
   );
 }
 
+/** Where only of who is played is anything told, as in a game begun before, nothing will ever come to who stays private: they are not told to wait for it. */
+function NothingPublic() {
+  const life = useSimQuery<PublicLifeView | null>('publicLife').answer?.value;
+  if (life == null) return null;
+  return life.isAdded === true && life.presence === 'reserved'
+    ? <p className="empty">{publicPage.noNews} <Link to="publicLife">{publicPage.noNewsGo}</Link></p> : <p className="empty">{it.news.empty}</p>;
+}
+
 export function NewsScreen() {
   const group = useStore((s) => s.news.group);
   const setNews = useStore((s) => s.setNews);
@@ -121,7 +131,7 @@ export function NewsScreen() {
           onChange={(chosen) => setNews({ group: chosen })}
         />
       </div>
-      {total === 0 && <p className="empty">{it.news.empty}</p>}
+      {total === 0 && (group === 'public' ? <NothingPublic /> : <p className="empty">{it.news.empty}</p>)}
       {total !== null && total > 0 && (
         <NewsList total={total} at={at} group={group} onScrollTo={setFirst} />
       )}

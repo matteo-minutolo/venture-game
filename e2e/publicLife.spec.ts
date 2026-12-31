@@ -194,6 +194,8 @@ test('the day somebody in their advertising is criticised a notice says it, once
   await expect(day).toHaveAttribute('aria-pressed', 'true');
   await expect(notice).toHaveCount(1);
   await notice.getByRole('link', { name: 'Vai all’azienda' }).click();
+  // The notice has gone with the link: the keyboard goes on from the title.
+  await expect(page.getByTestId('company-name')).toBeFocused();
   await expect(page.getByTestId('company-said')).toContainText('Per questo ');
   await expect(notice).toHaveCount(0);
   expect(errors).toEqual([]);

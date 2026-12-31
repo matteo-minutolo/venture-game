@@ -32,7 +32,7 @@ function EndIt({ of, faces, company, onDone }: { of: CompanySaidView; faces: Com
       proposal={{
         title: fill(c.leaveTitle, words), text: `${why} ${fill(c.leaveText, words)}`, action: publicPage.deals.leave,
         facts: [{ label: t.pay, value: <span className="num">{fmtPay(deal.feeM)}</span> }, ...(loss === null ? [] : [{ label: t.lost, value: lossPart(loss) }, { label: t.until, value: <span className="num">{fmtDate(loss.untilIso)}</span> }])],
-        note: [t.endNote, tradesIso !== null && fill(t.trades, { date: fmtDate(tradesIso) })].filter(Boolean).join(' '), command: { c: 'leaveFace', companyId: company.id, personId: who.id }, quiet: true, done: fill(c.left, words),
+        note: [loss !== null && fill(t.endNote, { date: fmtDate(loss.untilIso) }), tradesIso !== null && fill(t.trades, { date: fmtDate(tradesIso) })].filter(Boolean).join(' '), command: { c: 'leaveFace', companyId: company.id, personId: who.id }, quiet: true, done: fill(c.left, words),
       }}
     />
   );
@@ -40,7 +40,7 @@ function EndIt({ of, faces, company, onDone }: { of: CompanySaidView; faces: Com
 
 /** What has happened to who is in its advertising, as the news have it, and what it takes. */
 function wordsOf({ who, loss, isThere, waits, told }: CompanySaidView): string {
-  if (who === null) return waits === true ? t.waits : loss !== null ? t.mine : t.mineNew;
+  if (who === null) return waits === true ? t.waits : t.mine;
   const { def, company: other = '' } = told ?? {}, setback = def === undefined ? null : setbackText(String(def), { company: String(other) })?.title ?? null;
   return [(saidOfOther({ id: 0, data: told ?? {} }, setback !== null) ?? '').replace('{setback}', setback ?? ''), loss !== null && t.face, !isThere && t.gone].filter(Boolean).join(' ');
 }
@@ -60,6 +60,7 @@ function OfCompany({ company }: { company: Company }) {
           <div key={who?.id ?? 0}>
             <p className="num">
               <Sentence template={withAd(wordsOf(of), { company: company.name, person: who?.name ?? '' })} words={{ company: company.name, person: who === null ? '' : <PersonLink id={who.id} name={who.name} />, part: loss === null ? '' : lossPart(loss), date: loss === null ? fmtDate(sinceIso) : fmtDate(loss.untilIso) }} />
+              {of.waits === true && <span className="quiet"> {t.waitsTrades}</span>}
               {tradesIso !== null && <span className="quiet"> {fill(t.trades, { date: fmtDate(tradesIso) })}</span>}
             </p>
             {who === null ? <Link to="publicLife" className="control small">{t.go}</Link> : <EndIt of={of} faces={faces} company={company} onDone={setDone} />}

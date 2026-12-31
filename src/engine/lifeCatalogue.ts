@@ -417,9 +417,9 @@ const issuesOf = (what: string, error: z.ZodError | undefined): string[] =>
 export const lifeCardsSchema = z.array(cardSchema);
 
 /** Whether the card it says it is the same as is there, comes by itself, and does the same in all. */
-function isInOtherWords(cards: readonly LifeCardDef[], { id: _, sameAs, ...mine }: LifeCardDef): boolean {
-  const first = cards.find(({ id }) => id === sameAs);
-  return first !== undefined && first.sameAs === undefined && JSON.stringify({ ...first, id: undefined }) === JSON.stringify(mine);
+function isInOtherWords(cards: readonly LifeCardDef[], def: LifeCardDef): boolean {
+  const first = cards.find(({ id }) => id === def.sameAs), rest = (one: LifeCardDef) => JSON.stringify({ ...one, id: undefined, sameAs: undefined });
+  return first !== undefined && first.sameAs === undefined && rest(first) === rest(def);
 }
 const problemsOfAll = (cards: readonly LifeCardDef[]): string[] => cards.flatMap((def, i) => [
   ...problemsOf(def).map((problem) => `lifeEvents.${def.id}.${problem}`),

@@ -41,6 +41,7 @@ import { middleOf, Stars } from '../components/Stars';
 import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
+import { Whole } from '../whole';
 
 const t = it.company;
 
@@ -228,6 +229,17 @@ function OpenRound({ round }: { round: RoundView }) {
   );
 }
 
+/** For the title of the page: it takes the keyboard where what has led here is gone (`landsOn`). */
+function useLanding(id: Id) {
+  const title = useRef<HTMLHeadingElement>(null), isAwaited = useStore((s) => s.landsOn === id);
+  useEffect(() => {
+    if (!isAwaited) return;
+    title.current?.focus();
+    useStore.setState({ landsOn: null });
+  }, [isAwaited]);
+  return title;
+}
+
 /** The halves of the page of a company the player leads: what they do there, and what the company is. */
 type Half = 'lead' | 'company';
 const HALVES = (['lead', 'company'] as const).map((value) => ({ value, label: mandate.halves[value] }));
@@ -236,12 +248,7 @@ function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; 
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
   const { position, governance } = view;
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (useStore.getState().justFounded !== row.id) return;
-    title.current?.focus();
-    useStore.setState({ justFounded: null });
-  }, [row.id]);
+  const title = useLanding(row.id);
   const board = governance?.board ?? null;
   const canWait = view.openMotions.filter((m) => m.waitsForMeeting);
   const leads = isLeader(view);
@@ -289,34 +296,36 @@ function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; 
               <Segmented<Half> label={mandate.halves.label} options={HALVES} value={half} onChange={setHalf} />
             </div>
           )}
-          {works && <CompanySetbacks view={view} company={row} />}
-          {/* In the wide column: above the columns it would push what the player can do out of view. */}
-          {showsCompany && <Profile id={row.id} />}
-          {showsLead && (
-            <>
-              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
-              {board !== null && <ChairDesk view={view} row={row} board={board} />}
-              <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
-              {view.inside !== null && <InsidePicture picture={view.inside} view={view} row={row} hireMonths={rules?.hireMonths} teamCounts={rules?.teamCounts ?? true} />}
-              {leads && <CompanyFaces company={row} />}
-            </>
-          )}
-          {showsCompany && (
-            <>
-              <History history={view.history} listed={row.listed} />
-              <Judgement view={view} />
-              {governance !== null && rules !== undefined && (
-                <Governance
-                  view={governance}
-                  teamCounts={rules.teamCounts}
-                  // Whoever leads the company chooses its course from their desk.
-                  courseControl={position !== null && !leads && <CourseControl company={row} view={governance} asked={view.asked} />}
-                />
-              )}
-              {isPrivate && <Holders holders={view.holders} founders={view.founders} pact={view.pact} />}
-              <News news={view.news} />
-            </>
-          )}
+          <Whole of={half}>
+            {works && <CompanySetbacks view={view} company={row} />}
+            {/* In the wide column: above the columns it would push what the player can do out of view. */}
+            {showsCompany && <Profile id={row.id} />}
+            {showsLead && (
+              <>
+                {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
+                {board !== null && <ChairDesk view={view} row={row} board={board} />}
+                <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
+                {view.inside !== null && <InsidePicture picture={view.inside} view={view} row={row} hireMonths={rules?.hireMonths} teamCounts={rules?.teamCounts ?? true} />}
+                {leads && <CompanyFaces company={row} />}
+              </>
+            )}
+            {showsCompany && (
+              <>
+                <History history={view.history} listed={row.listed} />
+                <Judgement view={view} />
+                {governance !== null && rules !== undefined && (
+                  <Governance
+                    view={governance}
+                    teamCounts={rules.teamCounts}
+                    // Whoever leads the company chooses its course from their desk.
+                    courseControl={position !== null && !leads && <CourseControl company={row} view={governance} asked={view.asked} />}
+                  />
+                )}
+                {isPrivate && <Holders holders={view.holders} founders={view.founders} pact={view.pact} />}
+                <News news={view.news} />
+              </>
+            )}
+          </Whole>
         </div>
         <div>
           {position !== null && <ActionPanel view={view} row={row} position={position} />}
@@ -337,13 +346,13 @@ function LiveHolding({ row, view, holding, meId }: { row: CompanyRow; view: Comp
   const { governance, ceo, position } = view, board = governance?.board ?? null;
   const [cannotWait, canWait] = [view.openMotions.filter((m) => !m.waitsForMeeting), view.openMotions.filter((m) => m.waitsForMeeting)];
   const rules = useSimQuery<RulesView>('rules').answer?.value;
-  const all = { row, view, holding };
+  const all = { row, view, holding }, title = useLanding(row.id);
   return (
     <>
       <header className="company-head">
         <Back />
         <div className="company-title">
-          <h1 data-testid="company-name" tabIndex={-1}>
+          <h1 data-testid="company-name" ref={title} tabIndex={-1}>
             <CompanyMark id={row.id} name={row.name} size="page" />
             {row.name}
           </h1>
@@ -411,7 +420,7 @@ function lifeOf({ foundedDay, endedDay }: Tombstone): string {
 
 /** The final page of a company that is no more. */
 function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: CompanyView }) {
-  const { fate } = tombstone;
+  const { fate } = tombstone, title = useLanding(tombstone.id);
   // What it was to the player is in the news of its end.
   const end = view.news.find(({ kind, data }) => kind === fate && data.mine !== undefined)?.data;
   const isHolding = isHoldingId(tombstone.id);
@@ -421,7 +430,7 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
     <>
       <header className="company-head">
         <Back />
-        <h1 data-testid="company-name" className="ended-name">
+        <h1 data-testid="company-name" ref={title} tabIndex={-1} className="ended-name">
           <CompanyMark id={tombstone.id} name={tombstone.name} size="page" />
           {tombstone.name}
         </h1>

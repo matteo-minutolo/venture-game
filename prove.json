@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{ "minutes": 60, "variants": { "spenta": ["publicLife.reach=\"none\""], "senza notizie": ["publicLife.reach=\"world\"", "publicLife.news.aYear=0"], "tutta": ["publicLife.reach=\"world\""] }, "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12,13,14], "years": 50, "scale": 1 } }

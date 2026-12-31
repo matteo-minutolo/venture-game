@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
-import { isOurs, signFace, stepFaces } from '../../src/engine/faces';
+import { facedBy, isOurs, signFace, stepFaces } from '../../src/engine/faces';
 import { balance, transfer } from '../../src/engine/ledger';
 import { personName } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
@@ -165,6 +165,40 @@ describe('the notice that a contract is over because the money is', () => {
     const { w, who, mine } = criticised();
     expect(applyCommand(w, { c: 'leaveFace', companyId: mine.id, personId: who })).toEqual({ ok: true });
     expect(unpaid(w)).toEqual([]);
+  });
+});
+
+describe('the notice that a company has let them go for an answer that has gone badly', () => {
+  /** Paid far more than it could gain by it, by a company that is not theirs; and an answer that goes badly for sure. */
+  const letGo = (change: (w: World, c: Company) => void = () => {}, how = 'sorry', base = 0) => {
+    const { w, me } = open(), c = led(w, me), payer = led(w, mkPerson(w).id, 'alimentare');
+    signFace(w, payer.id, me, 900_000_00);
+    change(w, payer);
+    const { card } = talked(w, c), before = workToday(w);
+    answer(w, card, how, base);
+    return { w, payer, notices: workAfterCommand(w, before).filter(({ kind }) => kind === 'faceDropped') };
+  };
+
+  it('which one, and that it is for the answer; at once, and never as a reason to stop', () => {
+    const { w, payer, notices } = letGo();
+    expect(facedBy(w, w.playerId!)).toEqual([]);
+    expect(notices).toEqual([{ kind: 'faceDropped', faces: [{ companyId: payer.id, companyName: payer.name, isForAnswer: true }] }]);
+    expect(alertsOf(w).stops).toBe(false);
+    w.day += 1;
+    expect(alertsOf(w).notices.filter(({ kind }) => kind === 'faceDropped')).toEqual([]);
+  });
+
+  it('of a company with a real name only that it is over: no reason is made up', () => {
+    const { payer, notices } = letGo((w, { id }) => { w.identities = { packId: 'x', title: 'x', companies: { [id]: { city: null, logo: null } }, personIds: [], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } }; });
+    expect(notices).toEqual([{ kind: 'faceDropped', faces: [{ companyId: payer.id, companyName: payer.name, isForAnswer: false }] }]);
+  });
+
+  it('nothing where the answer has gone well, or they have ended it themself', () => {
+    expect(letGo(undefined, 'sorry', 1).notices).toEqual([]);
+    const { w } = open(), payer = led(w, mkPerson(w).id, 'alimentare');
+    signFace(w, payer.id, w.playerId!, 100_00);
+    expect(applyCommand(w, { c: 'leaveFace', companyId: payer.id, personId: w.playerId! })).toEqual({ ok: true });
+    expect(alertsOf(w).notices.filter(({ kind }) => kind === 'faceDropped')).toEqual([]);
   });
 });
 

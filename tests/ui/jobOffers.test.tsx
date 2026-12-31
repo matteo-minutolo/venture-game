@@ -496,6 +496,17 @@ describe('what is told while the days pass', () => {
     expect(told()).toHaveLength(1);
   });
 
+  test('a company that has let them go for an answer that has gone badly: which one, and why; of one with a real name only that it is over', async () => {
+    const w = await play();
+    await tick(w, false, [{ kind: 'faceDropped', faces: [{ companyId: 30, companyName: 'Onda Media', isForAnswer: true }, { companyId: 40, companyName: 'Delta', isForAnswer: false }] }]);
+    expect(useStore.getState().speed).toBe(30);
+    expect([...told()].sort()).toEqual(['Il tuo contratto per la pubblicità con Delta è finito.', 'La tua risposta alle critiche non ha convinto, e Onda Media ha sciolto il tuo contratto per la pubblicità.']);
+    const notice = screen.getAllByTestId('work-notice').find((one) => one.textContent!.includes('Delta'))!;
+    fireEvent.click(within(notice).getByRole('link', { name: 'Vai all’azienda' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 40 } });
+    expect(told()).toHaveLength(1);
+  });
+
   test('an offer that does not stop time, come with something that does, is not given as the reason', async () => {
     const w = await play();
     await tick(w, true, [{ ...offered, stops: false } as TickNotice, lost]);

@@ -72,7 +72,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
   - **Negare**: niente se va bene, il doppio* se va male. Conviene solo quando si racconta più del vero.
   - **Quanto costa se va male cambia da cosa a cosa**: lo leggi accanto a ogni risposta. Conta anche il tuo carattere.
 - **Che cosa costa il silenzio**: follower, al massimo un quarto* di quelli che hai, un po' di fiducia e un po' di fama.
-- **Ci rimettono anche le aziende**: quelle che guidi e quelle a cui fai pubblicità, se vendono al pubblico. Per sei mesi* perdono un po' di clienti, che non tornano da soli. Se hai risposto male, chi ti paga per la pubblicità può sciogliere il contratto.
+- **Ci rimettono anche le aziende**: quelle che guidi e quelle a cui fai pubblicità, se vendono al pubblico. Per sei mesi* perdono un po' di clienti, che non tornano da soli. Se hai risposto male, chi ti paga per la pubblicità può sciogliere il contratto: un avviso ti dice chi.
 - **Fino ai prossimi conti non puoi comprare o vendere le azioni di quelle aziende**: lo sai prima degli altri.
 - **Può succedere anche a chi fa pubblicità a una tua azienda.** Un avviso in basso ti dice chi e fino a quando si perdono clienti. Il tempo non si ferma. Puoi sciogliere il contratto: smetti di pagare, ma i clienti persi non tornano.
 - **Degli altri personaggi famosi** leggi nelle notizie al massimo sei cose l'anno*: contratti, premi e critiche.

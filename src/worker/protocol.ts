@@ -125,6 +125,12 @@ export interface FaceSaidAlert { companyId: Id; companyName: string; personId: I
 /** A contract for advertising that is over today because the company that pays has no money left: of a company that the player leads, or of theirs with any (`isMe`). */
 export interface FaceUnpaidAlert { companyId: Id; companyName: string; personId: Id; personName: string; isMe: boolean }
 
+/**
+ * A company that paid the player has let them go today, for it has no more to gain from their face after what they have answered to a criticism. `isForAnswer`: false for one with a real name, of which no reason is given but that it is
+ * over.
+ */
+export interface FaceDroppedAlert { companyId: Id; companyName: string; isForAnswer: boolean }
+
 /** A company the player founded, or has more than half of, that has failed today, and what their shares had cost them. */
 export interface FailedAlert {
   companyId: Id;
@@ -177,6 +183,7 @@ export type TickNotice =
   | { kind: 'faceSaid'; faces: FaceSaidAlert[] }
   /** Nor does this: it is done. */
   | { kind: 'faceUnpaid'; faces: FaceUnpaidAlert[] }
+  | { kind: 'faceDropped'; faces: FaceDroppedAlert[] }
   /** A price named between two who have a holding together: to the player, who is to choose, or what has come of it. */
   | { kind: 'buyout'; rows: NewsView[] }
   /** Never stops time: a course finished today, with what it has taught; and a trait that life has given the player. */

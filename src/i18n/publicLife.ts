@@ -55,7 +55,9 @@ export const said = {
   },
   /** At the foot of the window, on the day of it. */
   notice: { loses: 'Critiche a {person}, che fa pubblicità a {company}: l’azienda perde un po’ di clienti fino al {date}.', saidOnly: 'Critiche a {person}, che fa pubblicità a {company}.',
-    unpaid: '{company} non ha più i soldi per pagare la pubblicità: il contratto con {person} è finito.', unpaidMe: '{company} non ha più i soldi per pagarti: il tuo contratto per la pubblicità è finito.' },
+    unpaid: '{company} non ha più i soldi per pagare la pubblicità: il contratto con {person} è finito.', unpaidMe: '{company} non ha più i soldi per pagarti: il tuo contratto per la pubblicità è finito.',
+    /** Of a company with a real name no reason is given. */
+    dropped: 'La tua risposta alle critiche non ha convinto, e {company} ha sciolto il tuo contratto per la pubblicità.', droppedPlain: 'Il tuo contratto per la pubblicità con {company} è finito.' },
   /** On the page of a company that the player leads. */
   company: {
     waits: 'Si parla di te: {company} può perdere clienti. Dipende da che cosa rispondi.', mine: 'Si è parlato di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', mineNew: 'Si è parlato di te.', go: 'Vai a «Vita pubblica»',

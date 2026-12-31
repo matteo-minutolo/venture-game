@@ -4,6 +4,7 @@ import { isoFromDay } from '../engine/calendar';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
+import { isRealCompany } from '../engine/identities';
 import { isOfPerson, readMarks } from '../engine/marks';
 import { focusOf, pausesForOffers } from '../engine/roles';
 import { FAMILY_NEWS } from '../engine/types';
@@ -15,7 +16,7 @@ import { lifePerson, newsItem } from '../engine/views/news';
 import { companyFacesView } from '../engine/views/publicLife';
 import { playedHouse } from '../engine/houses';
 import type { CourseEnd, FamilyAskView, GreatDayView, NewsView, TraitMark } from '../engine/viewTypes';
-import type { AnswerAlert, CourseAlert, ExecLetAlert, FaceSaidAlert, FaceUnpaidAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
+import type { AnswerAlert, CourseAlert, ExecLetAlert, FaceSaidAlert, FaceDroppedAlert, FaceUnpaidAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
@@ -103,6 +104,7 @@ interface Work {
   purchases: PurchaseAlert[];
   faces: FaceSaidAlert[];
   unpaid: FaceUnpaidAlert[];
+  dropped: FaceDroppedAlert[];
   courses: CourseAlert[];
   traits: TraitGained[];
   cards: LifeAlert[];
@@ -133,7 +135,7 @@ function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], faces: [], unpaid: [], courses: [], traits: [], cards: [], life: [], buyouts: [], family: [], great: { days: [], rows: [] }, focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], faces: [], unpaid: [], dropped: [], courses: [], traits: [], cards: [], life: [], buyouts: [], family: [], great: { days: [], rows: [] }, focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -184,6 +186,8 @@ export function workToday(w: World): Work {
     if (of !== undefined) work.faces.unshift({ ...company, personId: of.who!.id, personName: of.who!.name, untilIso: of.loss?.untilIso ?? null });
     // What concerns the player of a contract is what they pay, or are paid.
     if (kind === 'faceOver' && data.how === 'unpaid' && w.news[i]!.concernsPlayer && w.news[i]!.personId !== null) work.unpaid.unshift({ ...company, personId: w.news[i]!.personId!, personName: String(data.name), isMe: w.news[i]!.personId === w.playerId });
+    // Only an answer that has gone badly makes a company do so to the player (`endBySaid`).
+    if (kind === 'faceOver' && data.how === 'scandal' && w.news[i]!.personId === w.playerId) work.dropped.unshift({ ...company, isForAnswer: !isRealCompany(w, companyId) });
     if (kind === 'purchaseEnded') {
       work.purchases.unshift({
         ...company, targetId: Number(data.targetId), targetName: String(data.target),
@@ -212,7 +216,7 @@ export function workToday(w: World): Work {
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, faces, unpaid, courses, traits, cards, life, buyouts, family, great, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, faces, unpaid, dropped, courses, traits, cards, life, buyouts, family, great, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
@@ -230,6 +234,7 @@ function workNotices(
   if (purchases.length > 0) notices.push({ kind: 'purchaseEnded', purchases });
   if (faces.length > 0) notices.push({ kind: 'faceSaid', faces });
   if (unpaid.length > 0) notices.push({ kind: 'faceUnpaid', faces: unpaid });
+  if (dropped.length > 0) notices.push({ kind: 'faceDropped', faces: dropped });
   for (const course of courses) notices.push({ kind: 'courseEnded', course });
   notices.push(...traits);
   if (focusBefore === 1 && focus < 1) notices.push({ kind: 'overload', focus });
@@ -246,7 +251,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
   return workNotices(w, {
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
-    failed: fresh(now.failed, before.failed), people: fresh(now.people, before.people), purchases: fresh(now.purchases, before.purchases), faces: fresh(now.faces, before.faces), unpaid: fresh(now.unpaid, before.unpaid),
+    failed: fresh(now.failed, before.failed), people: fresh(now.people, before.people), purchases: fresh(now.purchases, before.purchases), faces: fresh(now.faces, before.faces), unpaid: fresh(now.unpaid, before.unpaid), dropped: fresh(now.dropped, before.dropped),
     courses: fresh(now.courses, before.courses), traits: fresh(now.traits, before.traits),
     cards: fresh(now.cards, before.cards), life: fresh(now.life, before.life), buyouts: fresh(now.buyouts, before.buyouts), family: fresh(now.family, before.family), great: { days: fresh(now.great.days, before.great.days), rows: fresh(now.great.rows, before.great.rows) }, focus: now.focus,
   }, before.focus);

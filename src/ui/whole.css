@@ -5,6 +5,41 @@
 
 .whole.coming > *,
 .veil.coming {
-  opacity: 0;
   pointer-events: none;
+}
+
+.whole.coming:not(.titled) > *,
+.veil.coming {
+  opacity: 0;
+}
+
+/* Of a page all but its title, and nothing of what is around it. */
+.whole.titled :not(h1, h1 *, :has(h1)) {
+  opacity: 0;
+}
+
+.whole.titled :has(h1) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+/* Said only where the page is late, and has no title yet: it takes no room. */
+.whole-moment {
+  position: absolute;
+  top: 22px;
+  left: var(--gutter);
+  color: var(--ink-soft);
+  animation: whole-moment 0.5s;
+}
+
+.whole:has(h1) + .whole-moment {
+  display: none;
+}
+
+@keyframes whole-moment {
+  from,
+  to {
+    opacity: 0;
+  }
 }

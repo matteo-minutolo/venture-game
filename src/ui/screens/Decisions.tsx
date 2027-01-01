@@ -259,7 +259,12 @@ function PauseSettings({ on, threshold, onOffers, onLife }: { on: boolean; thres
 export function Decisions() {
   const { answer, failed } = useSimQuery<DecisionsView>('decisions');
   if (answer === null) {
-    return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
+    return (
+      <section className="screen page">
+        <header className="company-head decisions-head"><div><h1>{t.title}</h1></div></header>
+        {failed && <p className="empty">{it.common.failed}</p>}
+      </section>
+    );
   }
   const { open, board, asked, agenda, rounds, setbacks, challenges, life, autoPauseOnDecision, pauseThreshold, pauseOnOffers, pauseOnLife } = answer.value;
   const recent = grouped(answer.value.recent);

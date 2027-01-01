@@ -12,7 +12,7 @@ const LATE_MS = 110;
 const SEEN_MS = 90, LEAST = 2;
 
 declare global {
-  interface Window { still: { late: number; begin(): void; moved(): string[]; isQuiet(): boolean } }
+  interface Window { still: { late: number; begin(): void; moved(): string[]; titleAfter(): number | null; isQuiet(): boolean } }
 }
 
 async function prepare(page: Page): Promise<void> {
@@ -27,13 +27,17 @@ async function prepare(page: Page): Promise<void> {
       setTimeout(() => { open -= 1; lastAt = performance.now(); post.call(this, message); }, next - now);
     } as typeof post;
     interface Place { x: number; y: number; since: number }
-    let places = new Map<Element, Place>(), moved: string[] = [], scrolledAt = -Infinity;
+    let places = new Map<Element, Place>(), moved: string[] = [], scrolledAt = -Infinity, beganAt = 0, titleAt: number | null = null;
+    // From the press itself.
+    document.addEventListener('click', () => { beganAt = performance.now(); }, true);
     document.addEventListener('scroll', () => { scrolledAt = performance.now(); }, true);
     const nameOf = (e: Element) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40) || (e as HTMLInputElement).type;
     const look = () => {
       const now = performance.now(), seenNow = new Map<Element, Place>();
-      for (const e of document.querySelectorAll('main :is(button, a[href], input, select), [role=dialog] :is(button, a[href], input, select)')) {
-        if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('.coming') !== null) continue;
+      // Until the page is whole only its title is seen, or that it is coming: it stays where it is too.
+      if (titleAt === null && [...document.querySelectorAll('main h1, main .whole-moment')].some((e) => e.checkVisibility({ opacityProperty: true }) && e !== old)) titleAt = now;
+      for (const e of document.querySelectorAll('main :is(h1, button, a[href], input, select), [role=dialog] :is(button, a[href], input, select)')) {
+        if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || (e.tagName !== 'H1' && e.closest('.coming') !== null)) continue;
         const { x, y, width } = e.getBoundingClientRect(), before = places.get(e);
         if (width === 0) continue;
         const isStill = before !== undefined && Math.abs(before.x - x) <= least && Math.abs(before.y - y) <= least;
@@ -43,8 +47,9 @@ async function prepare(page: Page): Promise<void> {
       places = seenNow;
       requestAnimationFrame(look);
     };
+    let old: Element | null = null;
     requestAnimationFrame(look);
-    window.still = { late: 0, begin: () => { places = new Map(); moved = []; lastAt = performance.now(); }, moved: () => moved, isQuiet: () => open === 0 && performance.now() - lastAt > 500 };
+    window.still = { late: 0, begin: () => { places = new Map(); moved = []; lastAt = performance.now(); titleAt = null; old = document.querySelector('main h1'); }, titleAfter: () => (titleAt === null ? null : titleAt - beganAt), moved: () => moved, isQuiet: () => open === 0 && performance.now() - lastAt > 500 };
   }, { seen: SEEN_MS, least: LEAST });
 }
 
@@ -147,5 +152,27 @@ test('every page of the menu', async ({ page }) => {
   await openWorld(page, 'groupLarge', /./);
   const pages = ['Panoramica', 'Portafoglio', 'Gruppo', 'Mercato', 'Settori', 'Operazioni', 'Decisioni', 'Notizie', 'Classifiche', 'Personaggio', 'Famiglia', 'Carriera', 'Persone', 'Vita pubblica', 'Partite'];
   await allStill(page, pages.map((name) => [name, open(page, new RegExp(`^${name}`))] as const));
+  expect(errors).toEqual([]);
+});
+
+test('of a page that is late the title is seen at once, where it stays; and of one that has none yet, that it is coming', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page), titleAfter = () => page.evaluate(() => window.still.titleAfter());
+  await prepare(page);
+  await openWorld(page, 'groupLarge', /./);
+  for (const name of ['Portafoglio', 'Gruppo', 'Mercato', 'Settori', 'Decisioni', 'Notizie', 'Classifiche', 'Famiglia', 'Carriera', 'Persone', 'Vita pubblica', 'Panoramica']) {
+    expect(await watched(page, open(page, new RegExp(`^${name}`))), name).toEqual([]);
+    expect(await titleAfter(), name).toBeLessThan(LATE_MS);
+  }
+  // The name of a company is part of what is waited for.
+  await link(page, 'Portafoglio').click();
+  await page.locator('.company-link').first().waitFor();
+  await page.evaluate(() => { window.still.begin(); window.still.late = 1_200; });
+  await page.locator('.company-link').first().click();
+  const moment = page.getByRole('status').filter({ hasText: 'Un momento…' });
+  await expect(moment).toBeVisible();
+  await expect(page.getByTestId('company-name')).toBeVisible({ timeout: 15_000 });
+  await expect(moment).toBeHidden();
+  await page.evaluate(() => { window.still.late = 0; });
   expect(errors).toEqual([]);
 });

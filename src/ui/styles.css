@@ -2210,9 +2210,10 @@ a.bell {
   text-decoration: none;
 }
 
+/* By their tops: the title is seen before what is beside it, and stays where it is (whole.css). */
 .decisions-head {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 14px;

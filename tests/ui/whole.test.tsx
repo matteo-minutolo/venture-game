@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { useWaiting, Whole, WholeWindow } from '../../src/ui/whole';
+import { useWaiting, Whole, WholePage, WholeWindow } from '../../src/ui/whole';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -75,4 +75,16 @@ test('whatever never comes, it is seen in the end; and what is taken away is not
   const { rerender } = render(<Whole><p>resta</p><Asks name="via" /></Whole>);
   await act(async () => rerender(<Whole><p>resta</p></Whole>));
   expect(isSeen('resta')).toBe(true);
+});
+
+test('a page that is waited for says so beside it, and no more once it is there; and waits again for the next', () => {
+  const { rerender } = render(<WholePage of="a"><h1>Titolo</h1><Asks key="uno" name="uno" /></WholePage>);
+  expect(screen.getByText('Titolo').closest('.coming')!.className).toContain('titled');
+  expect(screen.getByRole('status').textContent).toBe('Un momento…');
+  arrives('uno');
+  expect([isSeen('Titolo'), screen.queryByRole('status')]).toEqual([true, null]);
+  rerender(<WholePage of="b"><h1>Titolo</h1><Asks key="due" name="due" /></WholePage>);
+  expect([isSeen('Titolo'), screen.queryByRole('status') !== null]).toEqual([false, true]);
+  arrives('due');
+  expect(isSeen('Titolo')).toBe(true);
 });

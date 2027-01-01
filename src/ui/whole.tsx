@@ -1,9 +1,10 @@
 /**
  * What is on a page is asked of the game piece by piece, and comes a moment after the page. Shown as it comes, each piece would push down what is below it, under the pointer of who is about to press it. So a page, a window or a part of a page
- * that is changed for another is shown once all that it has asked for is there: drawn already, and not seen, so that what waits for the keyboard has it.
+ * that is changed for another is shown once all that it has asked for is there: drawn already, and not seen, so that what waits for the keyboard has it. Of a page the title is seen from the first, and after a while, if it has none yet, that it is coming.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { it } from '../i18n/it';
 import './whole.css';
 
 /** Nothing is hidden for longer than this, whatever has not come: better a page that moves than none. */
@@ -67,6 +68,17 @@ function useIsOver(waits: Waits, of: unknown): boolean {
 export function Whole({ of = null, children }: { of?: string | null; children: ReactNode }) {
   const around = useContext(Around), waits = useMemo(() => new Waits(around), [around]), isShown = useIsOver(waits, of);
   return <Around.Provider value={waits}><div className={isShown ? 'whole' : 'whole coming'}>{children}</div></Around.Provider>;
+}
+
+/** The same for a whole page, whose title is seen while the rest is waited for (whole.css). */
+export function WholePage({ of, children }: { of: string; children: ReactNode }) {
+  const waits = useMemo(() => new Waits(null), []), isShown = useIsOver(waits, of);
+  return (
+    <Around.Provider value={waits}>
+      <div className={isShown ? 'whole' : 'whole coming titled'}>{children}</div>
+      {!isShown && <p key={of} className="whole-moment" role="status">{it.common.confirming}</p>}
+    </Around.Provider>
+  );
 }
 
 /** The same for a window, which is not inside what has opened it: it waits for what has been asked there too, for that is often what it is about. `coming`: the class of its veil. */

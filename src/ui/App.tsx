@@ -36,7 +36,7 @@ import { listenToShortcuts } from './shortcuts';
 import { cleanTemporaries } from '../storage/saves';
 import { useLibrary } from './library';
 import { followHistory, saveOnLeaving, useStore } from './store';
-import { Whole } from './whole';
+import { WholePage } from './whole';
 
 /** Says that the game has stopped for good, and offers the way out. */
 function CrashNotice({ error }: { error: string }) {
@@ -140,7 +140,7 @@ function View() {
         {crash !== null && <CrashNotice error={crash} />}
         <SaveTrouble />
         <InventedNotice />
-        <Whole of={at}><PageGuard><CurrentScreen /></PageGuard></Whole>
+        <WholePage of={at}><PageGuard><CurrentScreen /></PageGuard></WholePage>
         <Notices />
       </main>
     </div>

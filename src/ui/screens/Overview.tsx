@@ -215,7 +215,7 @@ export function Overview() {
   const me = character.answer?.value;
   const isReady = me && overview.answer && deals.answer && portfolio.answer && rules.answer;
   if (!isReady) {
-    return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
+    return <section className="screen page"><header className="company-head"><h1>{t.title}</h1></header>{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
   const holdings = portfolio.answer!.value;
   const { pending, pendingRounds } = overview.answer!.value;

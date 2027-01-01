@@ -22,6 +22,7 @@ import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { averagePersonStars, estimate, growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
+import { holdsUpSector } from './longRun';
 import { playerOf } from './playerBooks';
 import { isInHand } from './kin';
 import { isPlayersCare } from './red';
@@ -1003,7 +1004,7 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
       return (low + high) / 2 - leadFavour(w, c, m, holderId) < poorCeoStars && poorIsEnough(w, c);
     }
     case 'liquidation':
-      return c.stage === 'decline' && annualProfit(c) < 0;
+      return c.stage === 'decline' && annualProfit(c) < 0 && !holdsUpSector(w, c);
     case 'seekSale': {
       const since = w.heldSince[`${holderId}:${c.id}`] ?? w.day;
       const isFund = w.funds[holderId] !== undefined;

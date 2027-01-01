@@ -405,6 +405,8 @@ export interface LongParams {
     thinPush: number;
     /** How many times the usual births more, then. */
     thinBirths: number;
+    /** Whoever sells more than this part of all that its sector sells holds it up: its shareholders do not close it for a loss. Absent in a game begun before: they do. */
+    holdsUpFrom?: number;
     /** Months of what the room adds or takes that are already in the price of a company. */
     foreseen: number;
   };
@@ -1288,7 +1290,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     marketsFade: years,
     room: z.strictObject({
       from: nonNegative, push: nonNegative, max: fraction, thinBelow: fraction, thinPush: fraction, thinBirths: nonNegative,
-      foreseen: nonNegative,
+      foreseen: nonNegative, holdsUpFrom: fraction.optional(),
     }),
     ageingM: fraction,
     overtaken: z.strictObject({

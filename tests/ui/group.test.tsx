@@ -554,6 +554,31 @@ describe('with whose money', () => {
     expect(plain(screen.getByTestId('sale-tax'))).toBe('Tasse sul guadagno: l’1,2%. Ne ha almeno il 10%, e da più di un anno.');
   });
 
+  test('says between what prices it may buy from a relative, and lets no other through', async () => {
+    const sister = { holderId: 301, name: 'Lia Sala', shares: 50_000, isPerson: true, isNear: true as const };
+    const buying = async (even: { low: number; high: number; paid?: number }, price: string) => {
+      cleanup();
+      FakeWorker.answers.acting = { ...acting, position: position({ cash: 1_500_000_00, sellers: [{ ...sister, even }] }) };
+      const w = await play('company', { companyId: 20 });
+      await offer(price);
+      return w;
+    };
+    const panel = () => plain(screen.getByTestId('action-panel')), even = { low: 97_00, high: 103_00 };
+    await buying(even, '120');
+    expect(panel()).toContain('Da € 97 a € 103');
+    expect(panel()).toContain('Lia Sala è dalla tua parte: con i soldi di una holding il prezzo va da € 97 a € 103 per azione.');
+    expect(panel()).not.toContain('Può rifiutare');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const w = await buying(even, '103');
+    expect(plain(dialog())).toContain('a un prezzo fra questi accetta');
+    await click(confirm());
+    expect(commands(w).at(-1)).toMatchObject({ c: 'offerBuyPrivate', pricePerShare: 103_00, via: VIA[1]!.holdingId });
+    await buying({ ...even, paid: 100_00 }, '98');
+    expect(panel()).toContain('il prezzo va da € 100 a € 103 per azione');
+    await buying({ ...even, paid: 110_00 }, '103');
+    expect(panel()).toContain('Lia Sala ha pagato € 110 ad azione e non le vende a meno, ma una holding può pagarle al massimo € 103.');
+  });
+
   test('buys with that of a holding, and says whose cash is left', async () => {
     const w = await play('company', { companyId: 20 });
     expect(plain(screen.getByTestId('action-panel'))).toContain('Con quali soldi');

@@ -2,16 +2,17 @@
 import { describe, expect, it } from 'vitest';
 import { syncBoards } from '../../src/engine/board';
 import { booksOf } from '../../src/engine/books';
-import { issueShares, transferShares } from '../../src/engine/captable';
+import { isFounder, issueShares, transferShares } from '../../src/engine/captable';
 import { openMotion, pendingMotions, refreshAttention } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { applyCommand, stepPlayerDay } from '../../src/engine/player';
-import { publicWorth } from '../../src/engine/fairPrice';
+import { evenBetween, publicWorth } from '../../src/engine/fairPrice';
 import { settleReshape } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
 import { openRound } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
+import { actingView } from '../../src/engine/views';
 import { isInOwnHands } from '../../src/engine/success';
 import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Command, CommandResult, Id, World } from '../../src/engine/types';
@@ -314,6 +315,101 @@ it('its money does not go to a relative for more than what everybody finds fair,
   transfer(w, h, WORLD, balance(w, h) - 100, 'costs');
   expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 100, pricePerShare: 1, via: h })).toEqual(refused('unfairPrice'));
   expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 1, pricePerShare: fairPrice(w, works), via: h })).toEqual(refused('insufficientCash'));
+});
+
+describe('a relative is asked to sell to the holding', () => {
+  /** Of the relatives of as many worlds, how many sell for that part of the middle; each thinks the shares are worth something else, and wants something else on top. */
+  function sold(part: number, { others = 0, via = true } = {}): number {
+    let yes = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const { w, me, h, works, outsider } = scene(others > 0 ? { mine: 10_000 - others, others } : {});
+      w.seed = seed;
+      const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+      transferShares(w, works, outsider, sister, 1_000);
+      // They have a part of the holding too.
+      transferShares(w, h, me, sister, 2_000);
+      const [low, high] = evenBetween(w, w.companies[works]!), middle = (low + high) / 2;
+      const price = part === 0 ? low : part === 1 ? high : Math.round(part * middle);
+      expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 500, pricePerShare: price, ...(via && { via: h }) })).toEqual(OK);
+      if (via) settleReshape(w, passed(w, pendingMotions(w, h)[0]!));
+      w.day += 10;
+      stepPlayerDay(w);
+      expect(w.player!.offers).toEqual({});
+      if (w.companies[works]!.shares[via ? h : me] === 500) yes++;
+      sound(w);
+    }
+    return yes;
+  }
+
+  it('sells at any price there may be between them, for the rule leaves no room for what others want on top', () => {
+    for (const part of [0, 1]) for (const others of [0, 3_000]) expect(sold(part, { others }), `${part} ${others}`).toBe(30);
+  });
+
+  it('keeps to it when a new quarter changes what everybody can tell before they answer', () => {
+    const { w, me, h, works, outsider } = scene();
+    const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+    transferShares(w, works, outsider, sister, 1_000);
+    const [low] = evenBetween(w, w.companies[works]!);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 500, pricePerShare: low, via: h })).toEqual(OK);
+    for (const point of w.companies[works]!.history) point.revenue *= 2;
+    w.companies[works]!.revenueM *= 2;
+    expect(evenBetween(w, w.companies[works]!)[0]).toBeGreaterThan(low);
+    w.day += 10;
+    stepPlayerDay(w);
+    expect(w.companies[works]!.shares[h]).toBe(500);
+  });
+
+  it('does not sell for next to nothing because they have come into the family since', () => {
+    const { w, me, h, works, outsider } = scene();
+    const [low] = evenBetween(w, w.companies[works]!);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: outsider, shares: 500, pricePerShare: Math.round(low / 10), via: h })).toEqual(OK);
+    w.persons[outsider]!.familyId = w.persons[me]!.familyId;
+    w.day += 10;
+    stepPlayerDay(w);
+    expect([w.companies[works]!.shares[h] ?? 0, w.player!.offers]).toEqual([0, {}]);
+  });
+
+  it('wants as much on top as anybody of the player themself, who may pay it', () => {
+    expect(sold(1, { via: false })).toBeLessThan(10);
+    expect(sold(1.9, { via: false })).toBeGreaterThan(20);
+  });
+
+  it('is told of as it is: nothing of what they think of the player, or of how this one deals, made the price', () => {
+    const { w, me, h, works, outsider } = scene();
+    const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+    transferShares(w, works, outsider, sister, 1_000);
+    applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 500, pricePerShare: fairPrice(w, works), via: h });
+    w.day += 10;
+    stepPlayerDay(w);
+    const news = w.news.filter(({ kind }) => kind === 'playerTrade').at(-1)!;
+    expect(news.companyId).toBe(works);
+    expect(news).not.toHaveProperty('marks');
+  });
+
+  it('keeps what a founder keeps', () => {
+    const { w, me, h, works, outsider } = scene();
+    const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+    transferShares(w, works, outsider, sister, 1_500);
+    w.heldSince[`${sister}:${works}`] = w.companies[works]!.foundedDay;
+    expect(isFounder(w, w.companies[works]!, sister)).toBe(true);
+    applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 1_000, pricePerShare: fairPrice(w, works), via: h });
+    w.day += 10;
+    stepPlayerDay(w);
+    expect(w.companies[works]!.shares[sister]).toBe(1_500);
+  });
+
+  it('the limits are those of the rule, to the cent', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const { w, me, h, works, outsider } = scene();
+      w.seed = seed;
+      const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+      transferShares(w, works, outsider, sister, 1_000);
+      const [low, high] = evenBetween(w, w.companies[works]!);
+      const ask = (pricePerShare: number) => applyCommand(structuredClone(w), { c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 10, pricePerShare, via: h });
+      expect(actingView(w, me, works, h)!.position.sellers.find(({ holderId }) => holderId === sister)).toMatchObject({ isNear: true, even: { low, high } });
+      expect([ask(low - 1), ask(low), ask(high), ask(high + 1)]).toEqual([refused('unfairPrice'), OK, OK, refused('unfairPrice')]);
+    }
+  });
 });
 
 it('with a relative the price is judged again on the day', () => {

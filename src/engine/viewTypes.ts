@@ -747,8 +747,8 @@ export interface PositionView {
   buyableToday: number;
   sellableToday: number;
   /** Who can be made an offer for private shares, largest first; empty if listed. */
-  /** `isPerson`: who keeps in mind what is done to them. `isNear`: who is in the player's hands, and with whom a holding deals only if the others in it agree. */
-  sellers: { holderId: Id; name: string; shares: number; isPerson?: boolean; isNear?: true }[];
+  /** `isPerson`: who keeps in mind what is done to them. `isNear`: who is in the player's hands, and with whom a holding deals only if the others in it agree. `even`: of these, the least and the most that a share may go for, and what they paid for each where they do not sell for less. */
+  sellers: { holderId: Id; name: string; shares: number; isPerson?: boolean; isNear?: true; even?: { low: Cents; high: Cents; paid?: Cents } }[];
   offers: OfferView[];
   listings: ListingView[];
 }

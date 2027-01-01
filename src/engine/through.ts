@@ -125,10 +125,14 @@ export function newSharesBlock(w: World, playerId: Id, holderId: Id, { companyId
  * Whether the price is one for that side: to a relative it pays, and from one it takes, what everybody finds fair, or it would be a way to take its money out without the tax there
  * is on it. Of a listed company the market makes the price, and of new shares `newSharesBlock` answers.
  */
-const isEvenWith = (w: World, playerId: Id, otherId: Id, { companyId, fromId, pricePerShare }: RelatedDeal): boolean => {
-  const c = w.companies[companyId];
-  return c === undefined || c.listed || fromId === companyId || !isTheirSide(w, playerId, otherId) || isEvenPrice(w, c, pricePerShare);
+const isEvenWith = (w: World, playerId: Id, otherId: Id, deal: RelatedDeal): boolean => {
+  const c = w.companies[deal.companyId];
+  return c === undefined || !isHeldToEven(w, playerId, otherId, deal) || isEvenPrice(w, c, deal.pricePerShare);
 };
+
+/** Whether the rule for the price of a deal between a holding of theirs and that one holds for it. */
+export const isHeldToEven = (w: World, playerId: Id, otherId: Id, { companyId, fromId }: Pick<RelatedDeal, 'companyId' | 'fromId'>): boolean =>
+  w.companies[companyId]?.listed === false && fromId !== companyId && isTheirSide(w, playerId, otherId);
 
 /** Whether, where there are others in the holding, a relative or a company of theirs would take back what went the other way lately, or bring it back: it is as if the player did. Not of new shares, nor on the market. */
 const hasDealtLately = (w: World, playerId: Id, holder: Id, otherId: Id, { companyId, fromId }: RelatedDeal): boolean =>

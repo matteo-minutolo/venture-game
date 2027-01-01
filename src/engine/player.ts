@@ -23,6 +23,7 @@ import { livingCostM } from './household';
 import { holdsLockedGift, paidBy } from './founded';
 import { KIN_FROM } from './kinIds';
 import { buyersOfIdea } from './founding';
+import { evenBetween } from './fairPrice';
 import { isDecidingExit } from './governance';
 import { isByIdea } from './ideaWorth';
 import { mayTrade, mostToSubscribe } from './inside';
@@ -48,7 +49,7 @@ import {
 } from './playerBooks';
 import { hash01 } from './rng';
 import { askSeat, commit, commitBlock, withdraw } from './rounds';
-import { dealWithin, isWithin, newSharesBlock } from './through';
+import { dealWithin, isHeldToEven, isWithin, newSharesBlock } from './through';
 import { ESCROW, WORLD } from './types';
 import type {
   BuyOffer, Cents, Command, CommandResult, Company, Day, ErrorCode, Id, InvestorProfile,
@@ -67,6 +68,8 @@ const DECISION_DAYS = { min: 3, max: 10 };
 const SELLER_PREMIUM = { min: 0.1, max: 0.3 };
 /** A founder keeps at least 1 / this of the company. */
 const FOUNDER_PART = 10;
+/** For less than so much of what is fair on the day they answer, who is on the player's side does not sell to a holding either: no estimate moves so much in the days they take. */
+const LEAST_OF_EVEN = 0.5;
 /** Days between two looks of the investors at what is for sale. */
 const LISTING_CHECK_DAYS = 7;
 export const MAX_NET_WORTH_POINTS = 600;
@@ -315,6 +318,10 @@ function dealMarks(w: World, player: Id, offer: BuyOffer): TraitMark[] {
 const thinksWorth = (w: World, sellerId: Id, c: Company): Cents =>
   (isHolding(c) ? Math.round(middle(worthEstimate(w, sellerId, sellerId, c))) : aiEstimateValue(w, sellerId, c.id));
 
+/** Whether it is a holding of theirs that asks a relative, or who is in their hands: these may not have more than what everybody finds fair (`isHeldToEven`), and so do not ask for it. */
+const isAmongThem = (w: World, { companyId, sellerId, via: holding }: BuyOffer): boolean =>
+  holding !== undefined && w.playerId !== null && isHeldToEven(w, w.playerId, sellerId, { companyId, fromId: sellerId });
+
 function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const { companyId, sellerId, shares, pricePerShare } = offer;
   const company = companyOf(w, companyId);
@@ -327,6 +334,8 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   // Whoever has paid for shares of an idea does not give them back to its founder for less: the money they brought is still there.
   const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
   if (had !== null && pricePerShare * had.shares < had.paid) return false;
+  // It was a fair price on the day it was offered, or it would not have been (through.ts): the estimate of the next quarter does not undo it. But of who was a stranger that day nobody has judged it.
+  if (isAmongThem(w, offer)) return pricePerShare >= evenBetween(w, company)[0] * LEAST_OF_EVEN;
   const estimated = thinksWorth(w, sellerId, company) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + askedOnTop(w, offer));
 }
@@ -357,7 +366,7 @@ function resolveOffer(
   const accepts = sellerAccepts(w, offer);
   const marks = dealMarks(w, player, offer);
   // That they ask for more, or less, of the player than of others: not that it decided, which would tell how much they think the shares are worth.
-  const sways = swayOf(w, 'price', sellerId, () => -askedOnTop(w, offer), { least: WORTH_TELLING });
+  const sways = isAmongThem(w, offer) ? [] : swayOf(w, 'price', sellerId, () => -askedOnTop(w, offer), { least: WORTH_TELLING });
   const company = companyOf(w, companyId);
   const estimate = thinksWorth(w, sellerId, company) / company.sharesOutstanding;
   noteDeal(w, company, sellerId, { shares, had: company.shares[sellerId] ?? 0, pricePerShare, estimate }, 'buys', accepts);

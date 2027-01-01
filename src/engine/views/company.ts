@@ -5,6 +5,9 @@ import { isTheirs } from '../blocs';
 import { knowsOfBidFor } from '../board';
 import { booksOf, saleRate } from '../books';
 import { holdersOf } from '../captable';
+import { isByIdea } from '../ideaWorth';
+import { paidBy } from '../founded';
+import { evenBetween } from '../fairPrice';
 import { canPropose, isDecidingExit, isSideOf, pendingMotions, weightOf } from '../governance';
 import { mayOwn } from '../holdings';
 import { ifSeatLeft, insidePicture, mayTrade } from '../inside';
@@ -20,7 +23,7 @@ import { feudIfDismissed } from '../houseTies';
 import { asksToRise, leadAsksPart, partThrough } from '../sought';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
-import type { Company, Id, World } from '../types';
+import type { Cents, Company, Id, World } from '../types';
 import type { ActingView, CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
 import { pactOn } from './estate';
@@ -70,6 +73,12 @@ function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
   }));
 }
 
+/** Between what prices a holding of the player may buy from who is on their side (`isHeldToEven`), and what these paid for a share if they do not sell for less (`sellerAccepts`). */
+function evenFor(w: World, c: Company, sellerId: Id): { low: Cents; high: Cents; paid?: Cents } {
+  const [low, high] = evenBetween(w, c), had = isByIdea(w, c) ? paidBy(w, c.id, sellerId) : null, paid = had === null ? 0 : Math.ceil(had.paid / had.shares);
+  return { low, high, ...(paid > low && { paid }) };
+}
+
 /** What the player needs to know to trade shares of the company, by themself or through a holding of theirs (`via`). */
 function positionView(w: World, obs: Id, c: Company, via?: Id): PositionView | null {
   const state = stateOf(w, obs);
@@ -92,7 +101,7 @@ function positionView(w: World, obs: Id, c: Company, via?: Id): PositionView | n
       ? []
       : holdersOf(w, c.id)
           .filter(({ holderId }) => canSell(holderId))
-          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares, ...(w.persons[h.holderId] !== undefined && { isPerson: true }), ...(via !== undefined && isSideOf(w, obs, h.holderId) && { isNear: true as const }) })),
+          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares, ...(w.persons[h.holderId] !== undefined && { isPerson: true }), ...(via !== undefined && isSideOf(w, obs, h.holderId) && { isNear: true as const, even: evenFor(w, c, h.holderId) }) })),
     offers: Object.values(state.offers).filter(isHere).map((o) => offerView(w, o)),
     listings: Object.values(state.listings).filter(isHere).map((l) => listingView(w, obs, l)),
   };

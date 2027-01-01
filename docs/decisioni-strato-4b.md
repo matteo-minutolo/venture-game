@@ -49,7 +49,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Da quel giorno nasce un consiglio**, che decide su soldi nuovi, dividendi e compenso.
 - **Per cambiare il gruppo serve il sì dei due terzi dei voti.** Se l'affare è fra te e la tua holding, serve anche il sì di più della metà degli altri.
 - **Oltre un quinto* di quello che vale la holding**, anche un acquisto o una vendita ha bisogno del loro sì.
-- **Fra te e la tua holding il prezzo è quello di mezzo della stima pubblica**, al più il 3% sopra o sotto. Non vale per gli aumenti di capitale delle aziende che hai fondato: lì la holding compra quanto vuoi, al prezzo dell'aumento. E le stesse quote non possono tornare indietro prima di due anni.
+- **Fra te e la tua holding il prezzo è quello di mezzo della stima pubblica**, al più il 3% sopra o sotto. Vale anche quando la holding compra da un tuo parente: a un prezzo fra questi limiti il parente accetta, senza chiedere di più. Con i tuoi soldi, invece, a un parente puoi pagare quanto vuoi. Non vale per gli aumenti di capitale delle aziende che hai fondato: lì la holding compra quanto vuoi, al prezzo dell'aumento. E le stesse quote non possono tornare indietro prima di due anni.
 - **Prima di fare entrare qualcuno leggi quanta parte ti resta e chi comanderà.** Se perdi il comando il gioco te lo dice in alto.
 - **Uno sconosciuto quasi sempre dice di no.** Conta quello che pensa di te. La risposta vale fino alla fine del trimestre.
 

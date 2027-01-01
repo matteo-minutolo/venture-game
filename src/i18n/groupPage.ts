@@ -361,6 +361,12 @@ export const groupPage = {
     asked: 'Lo hai chiesto agli altri soci di {name}: si fa se dicono di sì.',
     askedRound: 'Lo hai chiesto agli altri soci di {name}: i soldi vanno nell’aumento solo se dicono di sì. Rispondono di solito il giorno dopo.',
     back: 'Queste quote sono passate da {name} a te da meno di due anni: puoi rivendergliele dal {date}.',
+    /** What a holding may pay a relative, or who is in the player's hands, for each share: beside the price, under it when it is another, and in place of how others sell. */
+    even: 'Da {low} a {high}',
+    evenOut: '{name} è dalla tua parte: con i soldi di una holding il prezzo va da {low} a {high} per azione.',
+    evenPaid: '{name} ha pagato {paid} ad azione e non le vende a meno, ma una holding può pagarle al massimo {high}. Con i tuoi soldi puoi.',
+    evenNote: 'È dalla tua parte: a un prezzo fra questi accetta, senza chiedere di più. Con i tuoi soldi invece puoi pagare quanto vuoi.',
+    evenKeeps: 'Se è il fondatore tiene sempre almeno il 10% dell’azienda.',
     by: 'con {name}',
     backTo: 'Tornano a {name}',
     bid: 'Le quote sono di {name}, e i soldi vanno nella sua cassa.',

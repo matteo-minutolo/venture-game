@@ -4,6 +4,7 @@ import type { Cents, Id } from '../../../engine/types';
 import type { CompanyView, ListingView, OfferView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtShares, fmtStake } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
+import { groupPage } from '../../../i18n/groupPage';
 import { fill, it } from '../../../i18n/it';
 import { useRelationsCount } from '../../reach';
 import { saleFigures, valuePerShare } from '../../deals';
@@ -16,7 +17,7 @@ import { ActionForm, Pending, useTaxNote, useWhyTax } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 import { TradingBlock } from './TradingBlock';
 
-const t = it.action;
+const t = it.action, through = groupPage.via;
 
 export function withdrawOffer(o: OfferView, cash: Cents): Proposal {
   const total = o.shares * o.pricePerShare;
@@ -84,6 +85,11 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
   // Whoever paid for their shares of a small company would only refuse less.
   const paid = current === null ? undefined : view.founded?.paidBy?.find(({ holderId }) => holderId === current.holderId);
   const stakeOf = (n: number) => fmtStake(n / view.sharesOutstanding);
+  // With the money of a holding, from who is on their side: the rule says between what prices, and at these they sell.
+  const even = current?.even, least = even === undefined ? 0 : Math.max(even.low, even.paid ?? 0);
+  const evenWords = even !== undefined && { name: current!.name, low: fmtExactMoney(least), high: fmtExactMoney(even.high), paid: fmtExactMoney(even.paid ?? 0) };
+  const isNever = even !== undefined && least > even.high;
+  const offerHint = even === undefined ? t.offerHint : `${through.evenNote} ${through.evenKeeps}`;
 
   let proposal: Proposal | null = null;
   if (seller !== null && shares !== null && price !== null) {
@@ -100,7 +106,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
         { label: t.stakeIfYes, value: stakeOf(position.shares + shares) },
         { label: t.cashAfter, value: fmtExactMoney(cash - shares * price) },
       ],
-      note: isLow ? `${t.offerHint} ${fill(t.lowOffer, { name: seller.name })}` : t.offerHint,
+      note: isLow && even === undefined ? `${offerHint} ${fill(t.lowOffer, { name: seller.name })}` : offerHint,
       command: {
         c: 'offerBuyPrivate', companyId: row.id, sellerId: seller.holderId, shares, pricePerShare: price,
       },
@@ -136,7 +142,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
       {block === null && !view.dealFrozen && (free.length > 0 || lost !== null) && (
         <ActionForm
           submit={t.offer} proposal={proposal} onDone={(done) => onDone(done, true)}
-          note={latest === undefined && t.offerNote}
+          note={latest === undefined && (even === undefined ? t.offerNote : offerHint)}
         >
           <label className="choice">
             {t.seller}
@@ -179,9 +185,9 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
           />
           <AmountInput
             label={t.price}
-            hint={<ShareValue view={view} />}
+            hint={evenWords && !isNever ? <span className="quiet num">{fill(through.even, evenWords)}</span> : <ShareValue view={view} />}
             available={shares === null ? cash : Math.floor(cash / shares)}
-            check={(value) => (paid !== undefined && value < paid.pricePerShare
+            check={(value) => (evenWords && (isNever || value < least || value > even.high) ? fill(isNever ? through.evenPaid : through.evenOut, evenWords) : paid !== undefined && value < paid.pricePerShare
               ? fill(founding.addMoney.sellerPaid, { name: current!.name, amount: fmtExactMoney(paid.pricePerShare) }) : null)}
             echo={(value) =>
               shares === null

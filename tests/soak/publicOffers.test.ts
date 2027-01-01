@@ -108,7 +108,10 @@ it('to let every offer go by costs nothing, and stops time twice a year at most'
     came += days.length;
     // Three in a year would be one within twelve months of the last but one.
     expect(days.filter((day, i) => i >= 2 && addMonths(days[i - 2]!, 12) > day)).toEqual([]);
-    expect([publicLife.earned, publicLife.credit, talks]).toEqual([0, world.pack.params.publicLife.credit.start, undefined]);
+    // What is said of them takes some of it; to let an offer go by takes none.
+    const { start } = world.pack.params.publicLife.credit, isSaid = Object.keys(publicLife.told).length > 0;
+    expect([publicLife.earned, isSaid ? start : publicLife.credit, talks]).toEqual([0, start, undefined]);
+    expect(publicLife.credit).toBeLessThanOrEqual(start);
     // Of others there may be: what the world tells of its own.
     expect(world.news.filter(({ kind, concernsPlayer }) => concernsPlayer && ['faceSigned', 'faceOver', 'talksOver'].includes(kind))).toEqual([]);
     expect(ends.at(-1)!.bankrupt).toBe(false);

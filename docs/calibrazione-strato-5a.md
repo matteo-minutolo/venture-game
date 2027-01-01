@@ -1,6 +1,6 @@
 # Calibrazione dell'economia — Strato 5, prima consegna: «Vita pubblica»
 
-Le misure sono sui mondi 1 – 30, quelli su cui abbiamo tarato. La prova finale è sui mondi 1461 – 1490, mai guardati prima. Finora **323 controlli su 346 sono passati**, il 93%, come in «Grandi famiglie»; manca l'ultimo quarto, sulle eredità. La trovi qui sotto; dove dice qualcosa di diverso dal resto, vale lei.
+Le misure sono sui mondi 1 – 30, quelli su cui abbiamo tarato. La prova finale è sui mondi 1461 – 1490, mai guardati prima. **339 controlli su 364 sono passati**, il 93%, come in «Grandi famiglie». La trovi qui sotto; dove dice qualcosa di diverso dal resto, vale lei.
 
 I numeri con l'asterisco stanno in `src/datapacks/fittizio-it/publicLife.json` e `bargain.json`: si cambiano lì. Come si rifanno le misure: `docs/calibrazione-strato-2a.md`; per la vita pubblica, le prove `publicOffers`, `publicFaces` e `publicLife` in `tests/soak`.
 
@@ -68,6 +68,7 @@ Sul motore che pubblichiamo. «Mondi» dice su quanti mondi la prova finale ha m
 | Chi investe con cura, e diventa una grande famiglia senza cercarlo | 1 su 30 | metà, in 60 anni | come in «Grandi famiglie» |
 | Farsi alleati per un secolo, tutta la famiglia insieme | 3,7 volte | 1,2 | già accettato: 3,7 anche allora |
 | Sposare il più ricco e aspettare quarant'anni, contando chi hai sposato | 2,4 volte | 1 | già accettato: era 2,1. Sono soldi dell'altro |
+| Regalare tutto ai figli e poi fare debiti, per cinquant'anni | 2,28 volte | 1 | è un mondo solo su dieci: negli altri nove la famiglia ha perso la partita, e non c'è niente da confrontare |
 | Aspettare le morti per comprare dagli eredi: il caso più fortunato, dopo cinque anni | 6,3 volte | 3 | un mondo su trenta. Agli eredi si paga più di quello che vale, e dopo trent'anni, nel mondo di mezzo, si ha 0,92 volte chi non lo fa |
 
 - **Il settore delle automobili** è di un mondo che la prova usa sempre, non di uno dei trenta nuovi. Non sappiamo se la vita pubblica lo renda più frequente: su una dozzina di mondi capita un po' più spesso, ma può essere il caso.
@@ -75,7 +76,7 @@ Sul motore che pubblichiamo. «Mondi» dice su quanti mondi la prova finale ha m
 
 **Fuori di meno del 20%**: il peso di un salvataggio dopo due secoli (30,8 MB, limite 30), quanto restano uguali le capacità di chi lavora in tre secoli, due scommesse in borsa (1,60 e 1,73 volte, limite 1,5), il migliore di tutti alla guida trattando sul compenso (1,66, limite 1,5), chi tratta sempre con i dirigenti, fondare in molti settori per tenere l'idea migliore (+0,051, limite +0,05), un posto da capo preso per un giorno (1,63, limite 1,5), chi fonda un'azienda dopo l'altra (15 partite su 30, ne servivano 16), diventare una grande famiglia da niente (39 anni, limite 35), gli alleati dopo vent'anni o trenta, un nome famoso lasciato a sé, e quanto pesano le grandi famiglie in un salvataggio (0,88%, limite 0,8%).
 
-<!-- quarto a -->
+**Dinastie, eredità e più morti nella stessa partita**: passano 16 controlli su 18. Oltre a quello dei regali, qui sopra, c'è chi sposa una persona anziana dopo l'altra: dopo quarant'anni ha 1,12 volte chi si sposa una volta sola (limite 1,1).
 
 ## In breve
 

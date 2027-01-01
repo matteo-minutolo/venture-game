@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{"finale": true, "minutes": 170, "soak": {"firstSeed": 1491, "files": ["publicFaces", "publicLife", "publicOffers", "talk", "talkAnswers", "talkKinds", "talkTricks", "talkWorld", "world", "team", "lifeYears", "relations", "relationsAtWork", "family", "characters", "events"]}}

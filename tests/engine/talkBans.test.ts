@@ -1,7 +1,9 @@
 /** Who may trade the shares of a company that what is said of somebody tells on, once they are no longer there, and whoever comes after them; who counts as having lost what they had put in with the player; and that what has been said never fills a save (review of layer 5, second half). */
 import { describe, expect, it } from 'vitest';
 import { addMonths, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
+import { syncBoard } from '../../src/engine/board';
 import { issueShares } from '../../src/engine/captable';
+import { openMotion } from '../../src/engine/governance';
 import { setExtra } from '../../src/engine/columns';
 import { signFace } from '../../src/engine/faces';
 import { notePaid } from '../../src/engine/founded';
@@ -102,6 +104,28 @@ describe('who has left knows today what they knew yesterday', () => {
     badly(w);
     expect(ifSeatLeft(w, me, c)!.block).toMatchObject({ why: 'talk', left: false });
     expect(ifWorkLeft(w, me, c)!.block).toMatchObject({ why: 'talk', left: false });
+  });
+
+  it('of the day no more is asked than is so: what the board has open holds only who has a post in a listed company, and not who has left the seat to somebody they trust, nor who only lends their face', () => {
+    const { w, me } = open(), day = (c: Company) => companyView(w, me, c.id).tradingBlock!;
+    const c = led(w, mkPerson(w).id), pays = led(w, mkPerson(w).id, { sectorId: 'alimentare' }), works = led(w, me, { sectorId: 'media' }), mine = led(w, me, { sectorId: 'turismo', listed: false });
+    issueShares(w, c.id, me, 9_000);
+    mkBoard(w, c, [me, mkPerson(w).id, mkPerson(w).id]);
+    syncBoard(w, c);
+    for (const one of [c, pays]) signFace(w, one.id, me, 1_000_00);
+    badly(w);
+    const seat = companyView(w, me, c.id).ifSeatLeft!;
+    expect(applyCommand(w, { c: 'leaveSeat', companyId: c.id, what: 'seat' })).toEqual({ ok: true });
+    const iso = isoFromDay(nextQuarterStart(w.day));
+    // Told before as after.
+    expect(seat.block).toMatchObject({ why: 'talk', dayIso: iso, dayIs: 'exact' });
+    for (const one of [c, pays, mine]) expect(day(one)).toMatchObject({ why: 'talk', dayIso: iso, dayIs: 'exact' });
+    expect(day(works)).toMatchObject({ why: 'talk', dayIso: iso, dayIs: 'earliest' });
+    w.day = nextQuarterStart(w.day);
+    for (const one of [c, pays, mine, works]) openMotion(w, one.id, 'dividend', null);
+    for (const one of [c, pays, works]) w.motions[one.pendingMotionIds.at(-1)!]!.body = 'board';
+    expect([c, pays, mine].map((one) => mayTrade(w, me, one).ok)).toEqual([true, true, true]);
+    expect(mayTrade(w, me, works)).toMatchObject({ ok: false, why: 'item' });
   });
 
   it('of who is in the advertising of a company that was theirs, too', () => {

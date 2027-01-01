@@ -331,10 +331,22 @@ describe('a public life', () => {
     const [first, second] = PUBLIC_LIFE.deals, trades = { block: { why: 'talk', left: true, dayIso: '2031-04-01', dayIs: 'exact' }, open: null } as const;
     const g = await page({ life: { ...PUBLIC_LIFE, deals: [{ ...first!, trades }, second!] } }), deals = within(screen.getByTestId('public-deals'));
     await press(g, 'Sciogli il contratto con Sarvuna Moda', deals);
-    expect(text(dialog())).toContain('Quello che hai già ricevuto resta tuo. Per qualche mese non potrete riparlarne. Si parla di te, e l’azienda può perdere clienti: non potrai comprare o vendere le sue azioni fino ai prossimi conti trimestrali. Al più tardi potrai farlo dal 1 apr 2031.');
+    expect(text(dialog())).toContain('Quello che hai già ricevuto resta tuo. Per qualche mese non potrete riparlarne. Si parla di te, e l’azienda ne perde clienti: non potrai comprare o vendere le sue azioni fino ai prossimi conti trimestrali. Potrai farlo dal 1 apr 2031.');
     fireEvent.keyDown(dialog(), { key: 'Escape' });
     await press(g, 'Sciogli il contratto con Fornace Lieta', deals);
     expect(text(dialog())).not.toContain('le sue azioni');
+  });
+
+  test('once there is nothing left to propose, no «Tratta» is offered: it is taken, or turned down', async () => {
+    const g = game(), offer = PUBLIC_LIFE.offers[0]!, of = { post: { kind: 'face', companyId: offer.companyId }, companyName: offer.companyName, person: { id: ME.id, name: 'Anna Bruni', fameStars: 1 }, theirs: { payM: offer.payM, sharesPermille: 0 }, mine: null, untilIso: '2031-04-30' };
+    for (const [roundsLeft, has] of [[1, true], [0, false]] as const) {
+      Object.assign(g.known, { talks: [{ ...of, roundsLeft }] });
+      render(<PublicLife />);
+      for (let i = 0; i < 3; i++) await g.reply();
+      const offers = within(screen.getByTestId('public-offers')), named = (what: string) => offers.queryByRole('button', { name: new RegExp(`^${what}.*${offer.companyName}`) }) !== null;
+      expect([named('Tratta'), named('Accetta'), named('Rifiuta')]).toEqual([has, true, true]);
+      cleanup();
+    }
   });
 
   test('they may propose themself, to who would listen today, on the same terms and at the same table', async () => {

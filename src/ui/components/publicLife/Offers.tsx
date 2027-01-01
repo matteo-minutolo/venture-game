@@ -5,7 +5,7 @@ import type { Id } from '../../../engine/types';
 import { fmtDate, fmtNumber, fmtPay } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { publicPage } from '../../../i18n/publicPage';
-import type { FaceOfferView, PublicLifeView, RulesView } from '../../../engine/viewTypes';
+import type { FaceOfferView, PublicLifeView, RulesView, TalksView } from '../../../engine/viewTypes';
 import { useSimQuery } from '../../useSimQuery';
 import { BargainConfirm } from '../bargain/BargainConfirm';
 import { CompanyMark } from '../CompanyMark';
@@ -71,7 +71,7 @@ export function SignConfirm({ offer, me, life, startsOpen, onDone, onCancel }: {
 }
 
 /** `isShort`: one of some, on one line; a conflict takes another, for it is read before anything is pressed. The rest is in the window that asks. */
-function OfferRow({ offer, isShort, me, life, onAnswer, onSaid }: { offer: Waiting; isShort: boolean; me: Me; life: PublicLifeView; onAnswer(offer: Waiting, startsOpen: boolean): void; onSaid(text: string): void }) {
+function OfferRow({ offer, isShort, mayBargain, me, life, onAnswer, onSaid }: { offer: Waiting; isShort: boolean; /** Not once there is no more to say. */ mayBargain: boolean; me: Me; life: PublicLifeView; onAnswer(offer: Waiting, startsOpen: boolean): void; onSaid(text: string): void }) {
   const { companyId, companyName, sectorId, payM, years, untilIso } = offer, words = { company: companyName }, belief = beliefText(offer, life), size = isShort ? 'control small' : 'control';
   return (
     <li className={isShort ? 'public-offer short' : 'public-offer'} data-testid="public-offer">
@@ -88,7 +88,7 @@ function OfferRow({ offer, isShort, me, life, onAnswer, onSaid }: { offer: Waiti
       </div>}
       <div className="public-answers">
         <button type="button" className="primary" aria-label={fill(t.takeName, words)} onClick={() => onAnswer(offer, false)}>{t.take}</button>
-        <button type="button" className={size} aria-label={fill(t.bargainName, words)} onClick={() => onAnswer(offer, true)}>{t.bargain}</button>
+        {mayBargain && <button type="button" className={size} aria-label={fill(t.bargainName, words)} onClick={() => onAnswer(offer, true)}>{t.bargain}</button>}
         <ProposalButton
           label={t.refuse} className={size} name={fill(t.refuseName, words)} onDone={onSaid}
           proposal={{ title: fill(t.refuseTitle, words), text: offer.isReal === true ? publicPage.real.refuseText : fill(t.refuseText, words), facts: [], action: t.refuse, ...(offer.cardId === undefined ? { command: { c: 'leaveTalks', post: { kind: 'face', companyId }, personId: me.id } } : { command: { c: 'answerLife', cardId: offer.cardId, option: ANSWERS.refuse }, refusals: GONE }), quiet: true, done: fill(t.refused, words) }}
@@ -118,6 +118,7 @@ function Propose({ listening, listensIso, onChoose, onCancel }: Pick<PublicLifeV
 
 export function Offers({ life, me, onSaid }: { life: PublicLifeView; me: Me; onSaid(text: string): void }) {
   const [answering, setAnswering] = useState<{ offer: Waiting; startsOpen: boolean } | null>(null), [isProposing, setProposing] = useState(false), run = useStore((s) => s.run);
+  const spent = (useSimQuery<TalksView[]>('talks').answer?.value ?? []).flatMap(({ post, person, roundsLeft }) => (post.kind === 'face' && person.id === me.id && roundsLeft === 0 ? [post.companyId] : []));
   const { listening, listensIso, offers } = life, done = (text: string) => { setAnswering(null); onSaid(text); };
   const answer = async ({ cardId, ...offer }: Waiting, startsOpen: boolean) => {
     setProposing(false);
@@ -132,7 +133,7 @@ export function Offers({ life, me, onSaid }: { life: PublicLifeView; me: Me; onS
         <h2>{t.title}</h2>
         <button type="button" className="control small" onClick={() => setProposing(true)}>{t.propose}</button>
       </header>
-      {offers.length === 0 ? <p className="quiet">{t.none}</p> : <ul>{offers.map((offer) => <OfferRow key={offer.companyId} offer={offer} isShort={offers.length > 1} me={me} life={life} onAnswer={(one, startsOpen) => void answer(one, startsOpen)} onSaid={onSaid} />)}</ul>}
+      {offers.length === 0 ? <p className="quiet">{t.none}</p> : <ul>{offers.map((offer) => <OfferRow key={offer.companyId} offer={offer} isShort={offers.length > 1} mayBargain={!spent.includes(offer.companyId)} me={me} life={life} onAnswer={(one, startsOpen) => void answer(one, startsOpen)} onSaid={onSaid} />)}</ul>}
       {isProposing && <Propose listening={listening} listensIso={listensIso} onChoose={(offer) => void answer(offer, false)} onCancel={() => setProposing(false)} />}
       {answering !== null && (answering.offer.cardId !== undefined ? <CardConfirm offer={answering.offer} cardId={answering.offer.cardId} life={life} onCancel={() => setAnswering(null)} onDone={done} />
         : <SignConfirm {...answering} me={me} life={life} onCancel={() => setAnswering(null)} onDone={done} />)}

@@ -10,6 +10,7 @@ import { paidBy } from '../founded';
 import { evenBetween } from '../fairPrice';
 import { canPropose, isDecidingExit, isSideOf, pendingMotions, weightOf } from '../governance';
 import { mayOwn } from '../holdings';
+import { holdsPost } from '../roles';
 import { ifSeatLeft, insidePicture, mayTrade } from '../inside';
 import { accessOf, employeesSeen, estimate, eyesOn, isInside, nameCounts, stars } from '../knowledge';
 import { balance } from '../ledger';
@@ -124,7 +125,8 @@ function tradingBlockOf(w: World, obs: Id, c: Company): CompanyView['tradingBloc
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return null;
   const answer = mayTrade(w, obs, c);
-  if (!answer.ok) return blockView(answer);
+  // What the board has open holds only who has a post there, and in a listed company: for anybody else, what is said of them over, that is the day.
+  if (!answer.ok) return blockView(answer.why === 'talk' && !(c.listed && holdsPost(w, obs, c.id)) ? { ...answer, dayIs: 'exact' } : answer);
   return !c.listed && knowsOfBidFor(w, c.id) ? { why: 'purchase', left: false, dayIso: null, dayIs: null } : null;
 }
 

@@ -10,6 +10,11 @@ export function tradesOnceLeft(then: TradesOnceLeftView | null): string {
   if (block === null) {
     return open === null ? trades.free : fill(trades.open, { until: fmtDate(open.untilIso), again: fmtDate(open.againIso) });
   }
+  if (!block.left || block.dayIso === null) return trades.otherPost;
+  // Until they answer there is no day: it may lose nothing.
+  if (block.said === 'waits') return trades.talkWaits;
   const why = block.said === 'face' ? 'talkOfFace' : block.said === 'before' ? 'talkOfBefore' : block.why;
-  return !block.left || block.dayIso === null ? trades.otherPost : fill(trades[why], { date: fmtDate(block.dayIso) });
+  // Of the days of the quarter the sentence says the day itself.
+  const when = block.why === 'quarter' ? '' : ` ${trades[block.dayIs === 'exact' ? 'exact' : 'latest']}`;
+  return fill(`${trades[why]}${when}`, { date: fmtDate(block.dayIso) });
 }

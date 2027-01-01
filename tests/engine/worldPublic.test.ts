@@ -166,6 +166,21 @@ describe('what comes of it', () => {
     expect(w.news.some(({ kind }) => kind === 'faceOver')).toBe(false);
   });
 
+  it('nothing of a face, made up as they are, of a company of the player’s that has a real name: it would be told as what it does to that company', () => {
+    const { w, me } = open(), who = star(w), c = led(w, who), mine = led(w, me, { sectorId: 'alimentare' });
+    issueShares(w, mine.id, me, 100_000);
+    signFace(w, mine.id, who, 100_00);
+    w.identities = names([], [], [mine.id]);
+    expect(bestKnown(w)).not.toContain(who);
+    setback(w, c);
+    stepWorldPublicMonth(w);
+    expect(w.news.filter(({ kind }) => kind === 'publicTalk')).toEqual([]);
+    expect(mine.effects ?? []).toEqual([]);
+    // Once they are in its advertising no more, they are spoken of as anybody.
+    mine.faces = [];
+    expect(bestKnown(w)).toContain(who);
+  });
+
   it('a contract between two others: for nearly what they are worth to it, and as long as both want it; that it is over is no news', () => {
     const { w } = open(), who = star(w), c = led(w, mkPerson(w).id), rules = w.pack.params.publicLife;
     rules.others.contracts = 1;

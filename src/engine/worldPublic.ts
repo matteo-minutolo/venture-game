@@ -47,10 +47,14 @@ const isFree = (w: World, id: Id): boolean => w.persons[id]?.deathDay === null &
 /** The same of a company, and of who leads it. */
 const isFreeCompany = (w: World, c: Company | undefined): c is Company => c !== undefined && !isHolding(c) && !isRealCompany(w, c.id) && !isReal(w, c.ceoId) && !isOurs(w, c);
 
-/** The best known of those the world has made up, the best first: never who is hardly known. */
+/**
+ * The best known of those the world has made up, the best first: never who is hardly known. Nor who is in the advertising of a company with a real name, as only one that the player leads may have them:
+ * what is said of them would be told as what it does to that company, and nothing of the kind is made up about it.
+ */
 export function bestKnown(w: World): Id[] {
   const { news: { first }, doors: { stars } } = rules(w);
-  return everyPerson(w).filter(({ id, repPublic }) => repPublic > 0 && popularityStars(repPublic) >= stars && isFree(w, id))
+  const besideReal = new Set(w.identities === undefined ? [] : w.companyIds.filter((id) => isRealCompany(w, id)).flatMap((id) => (w.companies[id]!.faces ?? []).map(({ personId }) => personId)));
+  return everyPerson(w).filter(({ id, repPublic }) => repPublic > 0 && popularityStars(repPublic) >= stars && !besideReal.has(id) && isFree(w, id))
     .sort((a, b) => b.repPublic - a.repPublic || a.id - b.id).slice(0, first).map(({ id }) => id);
 }
 

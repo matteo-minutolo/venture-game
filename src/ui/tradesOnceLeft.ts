@@ -10,5 +10,6 @@ export function tradesOnceLeft(then: TradesOnceLeftView | null): string {
   if (block === null) {
     return open === null ? trades.free : fill(trades.open, { until: fmtDate(open.untilIso), again: fmtDate(open.againIso) });
   }
-  return !block.left || block.dayIso === null ? trades.otherPost : fill(trades[block.why], { date: fmtDate(block.dayIso) });
+  const why = block.said === 'face' ? 'talkOfFace' : block.said === 'before' ? 'talkOfBefore' : block.why;
+  return !block.left || block.dayIso === null ? trades.otherPost : fill(trades[why], { date: fmtDate(block.dayIso) });
 }

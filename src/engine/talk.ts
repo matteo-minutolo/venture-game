@@ -5,7 +5,7 @@
  */
 import { addMonths } from './calendar';
 import { bumpFame } from './fame';
-import { endBySaid, facedBy, isOurs } from './faces';
+import { endBySaid, facedBy, facesOf, isOurs } from './faces';
 import { isHolding } from './holdings';
 import { houseName, playedHouse } from './houses';
 import { isReal, isRealCompany } from './identities';
@@ -13,11 +13,12 @@ import { isMinor, relationOf } from './kin';
 import { mayBeAsked, openAbout } from './lifeEvents';
 import { salaryFor } from './pay';
 import { personName } from './people';
-import { isPublic, popularityOf, popularityStars, sellsToPublic, tellPublic } from './publicLife';
+import { MOST_FACTS, isPublic, popularityOf, popularityStars, sellsToPublic, tellPublic } from './publicLife';
 import type { PublicParams } from './publicPack';
 import { hash01 } from './rng';
 import { rolesOf } from './roles';
 import { leaveBehind } from './setbacks';
+import { hasBeenPlayed } from './succession';
 import { PUBLIC_FACTS } from './types';
 import type { AnswerHow, Company, Day, Id, News, PublicFact, World } from './types';
 import { annualProfit } from './valuation';
@@ -126,9 +127,20 @@ export function stepTalkMonth(w: World): void {
   const def = cards[Math.floor(cards.length * drawOf(w, first, WORDS))];
   if (def === undefined) return;
   const fact: SaidFact = { ...first, ...(drawOf(w, first, BEYOND) < rules(w).beyond && { isBeyond: true as const }) };
-  told[keyOf(fact)] = w.day;
+  noteSaid(w, keyOf(fact));
   tellPublic(w, 'publicTalk', { fact: fact.kind, name: fact.name, ...(fact.company !== undefined && { company: fact.company }), ...(fact.isBeyond === true && { beyond: 1 as const }) }, { personId: w.playerId });
   openAbout(w, def, fact);
+}
+
+/**
+ * That it has been said, from today. Where there is no more room, or the game could not be saved (`MOST_FACTS`), what was said the longest ago is forgotten: with so few a year, what still waits, or is felt, or counts for how many there
+ * may be is always among the latest.
+ */
+function noteSaid(w: World, key: string): void {
+  const { told } = w.player!.publicLife;
+  told[key] = w.day;
+  const all = Object.keys(told).sort((a, b) => told[a]! - told[b]!);
+  for (const one of all.slice(0, Math.max(0, all.length - MOST_FACTS))) delete told[one];
 }
 
 // ---- What an answer does, and what it takes
@@ -163,22 +175,20 @@ export function noteAnswer(w: World, how: AnswerHow, went: 'good' | 'bad'): void
   if (went === 'bad') for (const c of facedBy(w, w.playerId!)) if (!isOurs(w, c)) endBySaid(w, c);
 }
 
+/** What somebody knows of it before the accounts do: that something waits for their answer, and it may lose customers; or that it loses them, for what is said of them, of who was played before them, or of who is in its advertising. */
+export type Told = 'waits' | 'mine' | 'before' | 'face';
 /**
- * What there is of late to say of the player, or of who is in the advertising of a company of theirs, that tells on that company and that they know before its accounts do: something waits for their answer, and it may lose customers; or it
- * loses them, since something said from that day on, of them or of a face of its. Null for nothing: what has ended well, and has taken nothing, there is no need to know.
+ * What there is of late to say that tells on that company and that the player knows before its accounts do; `since`: of what is felt from after that day, for it is felt from the month after it is said and of one of before no more is to be
+ * known. Whoever has left knows what they knew, and so does whoever comes after them: what it loses is asked of the company, and not whether they are still there. `without`: as it would be once they had left the work there, or the
+ * contract. Null for nothing: what has ended well, and has taken nothing, there is no need to know; nor what is still to be answered, of a company that it would not tell on any more.
  */
-export function toldBy(w: World, personId: Id, c: Company, since: Day): 'waits' | 'mine' | 'face' | null {
+export function toldBy(w: World, personId: Id, c: Company, since: Day, without?: 'work' | 'face'): Told | null {
   if (personId !== w.playerId || w.player === null) return null;
-  // It is felt from the month after: of one of before that day no more is to be known.
-  const losesFor = (id: Id) => c.effects?.some(({ saidOf, from }) => saidOf === id && from > since) === true;
-  if (toldOn(w, personId).includes(c)) {
-    if (Object.values(w.player.lifeCards).some(({ fact }) => fact !== undefined)) return 'waits';
-    if (losesFor(personId)) return 'mine';
+  if (Object.values(w.player.lifeCards).some(({ fact }) => fact !== undefined)) {
+    const [leads, lends] = [c.ceoId === personId && !isHolding(c), facesOf(c).some((one) => one.personId === personId)];
+    if ((leads && without !== 'work') || (lends && without !== 'face')) return 'waits';
   }
-  // Of who is in its advertising (worldPublic.ts), or was when it was said.
-  if (c.effects !== undefined && isOurs(w, c)) for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) {
-    const { kind, companyId, personId: ofId, data } = w.news[i]!;
-    if (kind === 'publicTalk' && companyId === c.id && data.face === 1 && ofId !== null && losesFor(ofId)) return 'face';
-  }
-  return null;
+  // Only of who was, or is, played, and of who is in the advertising of a company of theirs (worldPublic.ts): of both they have been told.
+  const of = (c.effects ?? []).flatMap(({ saidOf, from }) => (saidOf !== undefined && from > since ? [saidOf] : []));
+  return of.length === 0 ? null : of.includes(personId) ? 'mine' : of.some((id) => hasBeenPlayed(w, id)) ? 'before' : 'face';
 }

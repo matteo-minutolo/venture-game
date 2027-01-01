@@ -60,7 +60,7 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
 };
 
 /** Why somebody may not trade: who has a post there, and who has left one, for whom only what they knew then counts. */
-const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate' | 'setbackSettledPrivate' | 'talkOfFace' | 'talkWaits', string>> = {
+const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate' | 'setbackSettledPrivate' | 'talkOfFace' | 'talkOfBefore' | 'talkWaits', string>> = {
   inPost: {
     quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio ha una decisione aperta.',
     item: 'Il consiglio ha una decisione aperta: finché non è chiusa, chi ha un incarico qui non può comprare o vendere queste azioni.',
@@ -73,6 +73,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
     talk: 'Si parla di te, e questa azienda ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
     talkOfFace: 'Si parla male di chi fa pubblicità a questa azienda, che ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
+    talkOfBefore: 'Si è parlato di chi c’era prima di te, e questa azienda ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
     talkWaits: 'Si parla di te, e questa azienda può perdere clienti: dipende da che cosa rispondi. Finché non hai risposto non puoi comprare o vendere le sue azioni.',
   },
   left: {
@@ -87,6 +88,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
     talk: 'Si parla di te, e questa azienda ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
     talkOfFace: 'Si parla male di chi fa pubblicità a questa azienda, che ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
+    talkOfBefore: 'Si è parlato di chi c’era prima di te, e questa azienda ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
     talkWaits: 'Si parla di te, e questa azienda può perdere clienti: dipende da che cosa rispondi. Finché non hai risposto non puoi comprare o vendere le sue azioni.',
   },
 };

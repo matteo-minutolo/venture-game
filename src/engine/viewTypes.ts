@@ -795,10 +795,8 @@ export interface RulesView {
 }
 
 /** `TradingBlock` as the interface has it. */
-export interface TradingBlockView extends Pick<TradingBlock, 'why' | 'left' | 'dayIs'> {
+export interface TradingBlockView extends Pick<TradingBlock, 'why' | 'left' | 'dayIs' | 'said'> {
   dayIso: string | null;
-  /** Of `talk`: they have not answered yet, and it may lose nothing (`waits`); or what is said is of somebody in its advertising, and not of the player. */
-  said?: 'waits' | 'face';
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
@@ -1493,7 +1491,7 @@ export interface TalkView {
   companies: (SaidLoss & { id: Id; name: string })[];
 }
 /** What is said of somebody that weighs on a company of the player's: of the player themself (`who` null), or of who is in its advertising, whose contract there still is or not (`isThere`), and then what the entry of the log says of it (`told`). `loss` null where it has none, or it is not known yet: of the player there is one only where it loses, or may. */
-export interface CompanySaidView { who: PersonRef | null; sinceIso: string; loss: SaidLoss | null; isThere: boolean; told?: NewsView['data']; /** From when its shares may be traded again, for all that is known of this; null if they may, or where it has no day of its own. */ tradesIso: string | null; /** Of the player, who has not answered yet: until then they may not be traded. */ waits?: true }
+export interface CompanySaidView { who: PersonRef | null; sinceIso: string; loss: SaidLoss | null; isThere: boolean; told?: NewsView['data']; /** From when its shares may be traded again, for all that is known of this; null if they may, or where it has no day of its own. */ tradesIso: string | null; /** Of the player, who has not answered yet: until then they may not be traded. */ waits?: true; /** `who` null: of who was played before the player, and not of them. */ isBefore?: true }
 
 export interface LifeOptionView {
   /** The number to answer with, and that of its words. */
@@ -2264,7 +2262,7 @@ export interface BargainView {
   isPushed?: true;
 }
 /** A contract by which somebody lends their face to a company (`FaceDeal`), as either of the two reads it. */
-export interface FaceDealView { companyId: Id; companyName: string; /** As in `FaceOfferView`. */ isReal?: true; sectorId: string; person: PersonRef; feeM: Cents; /** What was agreed, where the company pays less today: it is worth no more to it. */ agreedM?: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean; /** If it goes on for another year, it is at what the company would offer then. */ isRepriced?: true }
+export interface FaceDealView { companyId: Id; companyName: string; /** As in `FaceOfferView`. */ isReal?: true; sectorId: string; person: PersonRef; feeM: Cents; /** What was agreed, where the company pays less today: it is worth no more to it. */ agreedM?: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean; /** If it goes on for another year, it is at what the company would offer then. */ isRepriced?: true; /** Of a contract of the player's: what would become of their trades in its shares if they ended it, where they know something that would go on binding them. */ trades?: TradesOnceLeftView }
 /** How much people believe somebody who has a profile, how well they go with the companies of a sector, in a word. */
 export type Belief = 'high' | 'fair' | 'low';
 export type Fit = 'good' | 'fair' | 'little';

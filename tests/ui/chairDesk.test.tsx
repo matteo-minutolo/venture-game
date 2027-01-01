@@ -239,6 +239,9 @@ describe('the desk of the Chair', () => {
     ['out of it', { block: { why: 'quarter', left: true, dayIso: '2027-04-01', dayIs: 'exact' }, open: null }, 'Non potrai comprare o vendere le sue azioni fino al 1 apr 2027'],
     ['with an open item', { block: { why: 'item', left: true, dayIso: '2027-04-15', dayIs: 'latest' }, open: null }, /decisione aperta.*Al più tardi potrai farlo dal 15 apr 2027/],
     ['with a company at risk', { block: { why: 'atRisk', left: true, dayIso: '2027-04-15', dayIs: 'latest' }, open: null }, /superata da un’altra.*Al più tardi potrai farlo dal 15 apr 2027/],
+    ['talked about', { block: { why: 'talk', left: true, dayIso: '2027-04-01', dayIs: 'exact' }, open: null }, /Si parla di te, e l’azienda può perdere clienti.*Al più tardi potrai farlo dal 1 apr 2027/],
+    ['with a face that is talked about', { block: { why: 'talk', left: true, dayIso: '2027-04-01', dayIs: 'exact', said: 'face' }, open: null }, /Si parla male di chi fa pubblicità all’azienda.*Al più tardi potrai farlo dal 1 apr 2027/],
+    ['after who was talked about', { block: { why: 'talk', left: true, dayIso: '2027-04-01', dayIs: 'exact', said: 'before' }, open: null }, /Si è parlato di chi c’era prima di te.*Al più tardi potrai farlo dal 1 apr 2027/],
     ['with another post there', { block: { why: 'quarter', left: false, dayIso: '2027-04-01', dayIs: 'earliest' }, open: null }, 'Hai anche un altro incarico qui'],
   ] as const)('says before they leave whether they will be able to trade, and when: %s', async (_, ifSeatLeft, said) => {
     await page(alfa({}, { ifSeatLeft }));
@@ -377,6 +380,15 @@ describe('the block on trades of who has a post', () => {
     expectBlocked('Compra', '');
     expect(screen.getByTestId('trading-block').textContent).toMatch(said);
     expect(screen.getByTestId('trading-block').textContent).not.toContain('Chi siede');
+  });
+
+  test.each([
+    [undefined, /Si parla di te, e questa azienda ne perde clienti.*Potrai farlo dal 1 apr 2027\./], ['face', /Si parla male di chi fa pubblicità a questa azienda.*Potrai farlo dal 1 apr 2027\./],
+    ['before', /Si è parlato di chi c’era prima di te, e questa azienda ne perde clienti.*Potrai farlo dal 1 apr 2027\./],
+  ] as const)('tells who has left, and who came after, of what is said there: %s', async (said, words) => {
+    await page(listed({ ...COMPANY_BLOCKED, tradingBlock: { why: 'talk', left: true, dayIso: '2027-04-01', dayIs: 'exact', ...(said !== undefined && { said }) } }));
+    expectBlocked('Compra', '');
+    expect(screen.getByTestId('trading-block').textContent).toMatch(words);
   });
 
   test('stops private deals and the rounds of a listed company, not what is already under way', async () => {

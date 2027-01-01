@@ -33,6 +33,7 @@ import { closeLegacyOn } from './legacy';
 import { closeLifeOf } from './lifeEvents';
 import { closePublicOf, isPublic } from './publicLife';
 import { closeTalksOf } from './bargain';
+import { isAllTheirs } from './reshape';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
@@ -433,8 +434,8 @@ export function endCompany(
   const mine = mineIs(w, company);
   const aboutPlayer = concernsPlayer(w, companyId, null) || mine !== null;
   // With what founding it cost, if they did: all they have put in and not had back by selling.
-  /** Somebody else had paid for shares they still have: with it goes what they had put in. Written only where it may be talked about. */
-  const others = fate === 'bankrupt' && isPublic(w) && Object.keys(foundedOf(w, companyId)?.payers ?? {}).length > 0;
+  /** Somebody else had paid for shares they still have: with it goes what they had put in. Not the player through a holding that is all theirs. Written only where it may be talked about. */
+  const others = fate === 'bankrupt' && isPublic(w) && Object.keys(foundedOf(w, companyId)?.payers ?? {}).map(Number).some((id) => id !== w.playerId && !(isHoldingId(id) && w.companies[id] !== undefined && isAllTheirs(w, w.playerId!, id)));
   const paid = (w.player?.costBasis[companyId] ?? 0) + (foundedOf(w, companyId)?.cost ?? 0);
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 

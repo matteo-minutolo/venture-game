@@ -2073,6 +2073,8 @@ export interface TradingBlock {
   left: boolean;
   day: Day | null;
   dayIs: 'exact' | 'earliest' | 'latest' | null;
+  /** Of `talk`: they have not answered yet, and it may lose nothing (`waits`); or what is said is of who was played before them (`before`), or of somebody in its advertising (`face`), and not of them. */
+  said?: 'waits' | 'before' | 'face';
 }
 
 /** Why a director may not stand for Chair now: an election already waits for the board, or it refused them lately. */

@@ -327,6 +327,16 @@ describe('a public life', () => {
     expect(deals.getAllByRole('listitem')).toHaveLength(1);
   });
 
+  test('before one is ended it is said that the shares of the company may not be traded yet, where the player knows something; and nothing where there is nothing', async () => {
+    const [first, second] = PUBLIC_LIFE.deals, trades = { block: { why: 'talk', left: true, dayIso: '2031-04-01', dayIs: 'exact' }, open: null } as const;
+    const g = await page({ life: { ...PUBLIC_LIFE, deals: [{ ...first!, trades }, second!] } }), deals = within(screen.getByTestId('public-deals'));
+    await press(g, 'Sciogli il contratto con Sarvuna Moda', deals);
+    expect(text(dialog())).toContain('Quello che hai già ricevuto resta tuo. Per qualche mese non potrete riparlarne. Si parla di te, e l’azienda può perdere clienti: non potrai comprare o vendere le sue azioni fino ai prossimi conti trimestrali. Al più tardi potrai farlo dal 1 apr 2031.');
+    fireEvent.keyDown(dialog(), { key: 'Escape' });
+    await press(g, 'Sciogli il contratto con Fornace Lieta', deals);
+    expect(text(dialog())).not.toContain('le sue azioni');
+  });
+
   test('they may propose themself, to who would listen today, on the same terms and at the same table', async () => {
     const g = await page({ first: 1_700_00 });
     await press(g, 'Proponiti a un’azienda');
@@ -551,6 +561,15 @@ describe('what is said that weighs on a company of the player', () => {
     await company({ faces: { ...NO_FACES, said: [{ ...FACE, isThere: false }] } });
     expect(text(screen.getByTestId('company-said'))).toContain('Il contratto è finito.');
     expect(banner().queryByRole('button')).toBeNull();
+  });
+
+  test('of who was played before the player: what it loses, and nothing to answer', async () => {
+    await company({ faces: { ...NO_FACES, said: [{ who: null, isBefore: true, sinceIso: '2031-04-01', loss: { lostM: 0.01, untilIso: '2031-10-01' }, isThere: false, tradesIso: '2031-04-01' }] } });
+    const said = text(screen.getByTestId('company-said'));
+    expect(said).toContain('Si è parlato di chi c’era prima di te, e Alfa perde clienti: vende circa l’1% in meno ogni mese, fino al 1 ott 2031.');
+    expect(said).toContain('fino al 1 apr 2031 non puoi comprare o vendere le sue azioni');
+    expect(banner().queryByRole('link', { name: 'Vai a «Vita pubblica»' })).toBeNull();
+    clean();
   });
 
   test('of the player, the way to where it is answered', async () => {

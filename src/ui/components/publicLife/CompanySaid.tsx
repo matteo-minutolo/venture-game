@@ -39,8 +39,8 @@ function EndIt({ of, faces, company, onDone }: { of: CompanySaidView; faces: Com
 }
 
 /** What has happened to who is in its advertising, as the news have it, and what it takes. */
-function wordsOf({ who, loss, isThere, waits, told }: CompanySaidView): string {
-  if (who === null) return waits === true ? t.waits : t.mine;
+function wordsOf({ who, loss, isThere, waits, told, isBefore }: CompanySaidView): string {
+  if (who === null) return waits === true ? t.waits : isBefore === true ? t.before : t.mine;
   const { def, company: other = '' } = told ?? {}, setback = def === undefined ? null : setbackText(String(def), { company: String(other) })?.title ?? null;
   return [(saidOfOther({ id: 0, data: told ?? {} }, setback !== null) ?? '').replace('{setback}', setback ?? ''), loss !== null && t.face, !isThere && t.gone].filter(Boolean).join(' ');
 }
@@ -57,13 +57,14 @@ function OfCompany({ company }: { company: Company }) {
       {faces.said.map((of) => {
         const { who, loss, tradesIso, sinceIso } = of;
         return (
-          <div key={who?.id ?? 0}>
+          <div key={who?.id ?? (of.isBefore === true ? sinceIso : 0)}>
             <p className="num">
               <Sentence template={withAd(wordsOf(of), { company: company.name, person: who?.name ?? '' })} words={{ company: company.name, person: who === null ? '' : <PersonLink id={who.id} name={who.name} />, part: loss === null ? '' : lossPart(loss), date: loss === null ? fmtDate(sinceIso) : fmtDate(loss.untilIso) }} />
               {of.waits === true && <span className="quiet"> {t.waitsTrades}</span>}
               {tradesIso !== null && <span className="quiet"> {fill(t.trades, { date: fmtDate(tradesIso) })}</span>}
             </p>
-            {who === null ? <Link to="publicLife" className="control small">{t.go}</Link> : <EndIt of={of} faces={faces} company={company} onDone={setDone} />}
+            {/* Of who was there before nothing is to be seen, nor answered, among what is of the player. */}
+            {who === null ? of.isBefore !== true && <Link to="publicLife" className="control small">{t.go}</Link> : <EndIt of={of} faces={faces} company={company} onDone={setDone} />}
           </div>
         );
       })}

@@ -2,6 +2,7 @@
 import { isOnTable } from '../bargain';
 import { everyPerson } from '../beside';
 import { isoFromDay } from '../calendar';
+import { ifFaceLeft } from '../inside';
 import { beliefOf, clashOf, facedBy, facesBlock, facesOf, isPaidByOthers, isVoted, faceMarket, leftFrom, moreFrom, nextFaceFrom, offersFor, ownMost, stillOffers } from '../faces';
 import { yearOfGrowth } from '../financials';
 import { isHolding } from '../holdings';
@@ -14,7 +15,7 @@ import { PRESENCES } from '../types';
 import type { Cents, Company, Day, FaceDeal, Id, Presence, World } from '../types';
 import type { Belief, CompanyFacesView, FaceDealView, FaceOfferView, Fit, MoveWhy, PopularityMove, PopularPage, PublicLifeView } from '../viewTypes';
 import { annualRevenue } from '../valuation';
-import { stateOf } from './common';
+import { stateOf, tradesLeftView } from './common';
 import { saidOnCompany, talkView } from './talk';
 
 /** Rows given at once; and how many companies are told that would listen to who proposes themself. */
@@ -58,6 +59,12 @@ function clientsOf(w: World): PublicLifeView['clients'] {
   return partY <= 0 ? null : { companyId: led.id, companyName: led.name, partY };
 }
 
+/** What they know of the company would bind them still once the contract is ended: told before it is, and left out where there is nothing. */
+function tradesIfLeft(w: World, obs: Id, c: Company): Pick<FaceDealView, 'trades'> {
+  const trades = tradesLeftView(ifFaceLeft(w, obs, c));
+  return trades === null ? {} : { trades };
+}
+
 /** Of who is played, and not of who came before them: what these have earned is still counted, but nobody has offered them anything for that. */
 function hasHadOffers(w: World): boolean {
   const { lifeLast, publicLife: { earned }, talks = [] } = w.player!, me = w.playerId!;
@@ -79,7 +86,7 @@ export function publicLifeView(w: World, obs: Id): PublicLifeView | null {
     presence, care, changesIso: free <= w.day ? null : isoFromDay(free),
     choices: PRESENCES.map((one) => ({ presence: one, attention: attentionFor(w, one, 'self'), attentionPaid: attentionFor(w, one, 'paid'), costM: careFor(w, one) })),
     belief: beliefIn(beliefOf(w, obs)),
-    deals: facedBy(w, obs).flatMap((c) => facesOf(c).filter(({ personId }) => personId === obs).map((deal) => ({ ...faceDealView(w, c.id, deal), ...(isPaidByOthers(w, c, deal) && { isRepriced: true as const }) }))),
+    deals: facedBy(w, obs).flatMap((c) => facesOf(c).filter(({ personId }) => personId === obs).map((deal) => ({ ...faceDealView(w, c.id, deal), ...(isPaidByOthers(w, c, deal) && { isRepriced: true as const }), ...tradesIfLeft(w, obs, c) }))),
     earned, moves: parts === null ? [] : movesOf(w, parts), towards: Object.fromEntries(PRESENCES.map((one) => [one, parts === null ? 0 : towardsBy(w, one, parts)])) as Record<Presence, number>, restMonths: w.pack.params.publicLife.restMonths, hasHadOffers: hasHadOffers(w), ...(w.pack.params.publicLife.reach === 'player' && { isAdded: true as const }),
     listensIso: isOpen && nextFaceFrom(w) > w.day ? isoFromDay(nextFaceFrom(w)) : null, offers: [...onTable.map(({ c, theirs, until }) => faceOfferView(w, c, theirs.payM, until)), ...onCards], listening: listening.map(({ c, payM }) => faceOfferView(w, c, payM, null)), clients: isOpen ? clientsOf(w) : null, talk: isOpen ? talkView(w, obs) : null,
   };

@@ -90,6 +90,11 @@ export function saidOnCompany(w: World, me: Id, c: Company): CompanySaidView[] {
     const loss = mine.companies.find(({ id }) => id === c.id), isNew = toldBy(w, me, c, quarterStart(w.day)) === 'mine';
     if (loss !== undefined || mine.cardId !== null) found.push({ who: null, sinceIso: mine.sinceIso, loss: loss === undefined ? null : { lostM: loss.lostM, untilIso: loss.untilIso }, isThere: true, tradesIso: isNew ? tradesFrom : null, ...(mine.cardId !== null && { waits: true as const }) });
   }
+  // Said of who was played before: whoever comes after them answers for nothing, and the company loses all the same.
+  for (const id of new Set((w.dynasty?.heads ?? []).map(({ personId }) => personId))) {
+    const loss = id === me ? null : lossOf(w, c, id), since = Math.min(...(c.effects ?? []).filter(({ saidOf }) => saidOf === id).map(({ from }) => from));
+    if (loss !== null) found.push({ who: null, isBefore: true, sinceIso: isoFromDay(since), loss, isThere: false, tradesIso: toldBy(w, me, c, quarterStart(w.day)) === 'before' ? tradesFrom : null });
+  }
   for (let i = w.news.length - 1, from = addMonths(w.day, -Math.max(months, scandalMonths) - 1); i >= 0 && w.news[i]!.day >= from; i--) {
     const { kind, companyId, personId, day, data } = w.news[i]!;
     if (kind !== 'publicTalk' || data.face !== 1 || companyId !== c.id || personId === null || found.some(({ who }) => who?.id === personId)) continue;

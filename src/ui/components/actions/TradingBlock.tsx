@@ -12,7 +12,7 @@ function reasonOf({ why, left, dayIso, dayIs, said }: TradingBlockView, isListed
   // Until they answer there is no day: it may lose nothing.
   if (said === 'waits') return [t.tradingBlock.inPost.talkWaits, t.tradingWhen.talkWaits];
   const reason = isListed ? why : why === 'atRisk' ? 'atRiskPrivate' : why === 'setbackSettled' ? 'setbackSettledPrivate' : why;
-  const text = t.tradingBlock[left ? 'left' : 'inPost'][said === 'face' ? 'talkOfFace' : reason];
+  const text = t.tradingBlock[left ? 'left' : 'inPost'][said === 'face' ? 'talkOfFace' : said === 'before' ? 'talkOfBefore' : reason];
   if (dayIso !== null && dayIs !== null) return [text, fill(t.tradingWhen[dayIs], { date: fmtDate(dayIso) })];
   return reason === 'quarter' ? [text] : [text, t.tradingWhen[reason === 'setbackSettledPrivate' ? 'setbackSettled' : reason]];
 }

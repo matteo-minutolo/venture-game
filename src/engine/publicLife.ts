@@ -25,7 +25,7 @@ import { annualRevenue } from './valuation';
 import { addWorkNews } from './workIds';
 
 /** As many facts already talked about as are kept in mind. */
-const MOST_FACTS = 60;
+export const MOST_FACTS = 60;
 
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 const rules = (w: World): PublicParams => w.pack.params.publicLife;

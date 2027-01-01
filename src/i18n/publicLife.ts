@@ -65,7 +65,7 @@ export const said = {
     dropped: 'La tua risposta alle critiche non ha convinto, e {company} ha sciolto il tuo contratto per la pubblicità.', droppedPlain: 'Il tuo contratto per la pubblicità con {company} è finito.' },
   /** On the page of a company that the player leads. */
   company: {
-    waits: 'Si parla di te: {company} può perdere clienti. Dipende da che cosa rispondi.', waitsTrades: 'Finché non rispondi non puoi comprare o vendere le sue azioni.', mine: 'Si è parlato di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', go: 'Vai a «Vita pubblica»',
+    waits: 'Si parla di te: {company} può perdere clienti. Dipende da che cosa rispondi.', waitsTrades: 'Finché non rispondi non puoi comprare o vendere le sue azioni.', mine: 'Si è parlato di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', before: 'Si è parlato di chi c’era prima di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', go: 'Vai a «Vita pubblica»',
     face: 'Per questo {company} vende {part} in meno ogni mese, fino al {date}.', gone: 'Il contratto è finito.',
     trades: 'Lo sai prima dei conti: fino al {date} non puoi comprare o vendere le sue azioni.', end: 'Sciogli il contratto', endNote: 'Sciogliere non ferma questa perdita: dura lo stesso fino al {date}. I clienti già persi non tornano.', pay: 'Paga ogni mese', lost: 'Vende comunque in meno, ogni mese', until: 'Fino al',
   },

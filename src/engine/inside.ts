@@ -24,7 +24,9 @@ import { EXEC_AREAS } from './pay';
 import { focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import { proRataOf } from './rounds';
 import { hasSettledSince, openCardOf } from './setbacks';
-import { toldBy } from './talk';
+import { isOurs } from './faces';
+import { toldBy, toldOn } from './talk';
+import type { Told } from './talk';
 import { hasBeenPlayed } from './succession';
 import { foretelling } from './traits';
 import { WORLD } from './types';
@@ -288,6 +290,10 @@ function blockFor(w: World, c: Company, ties: Ties): TradingBlock | null {
   return { why: 'jobOffer', left: isBound, day: isBound ? Math.max(offerUntil, boundUntil(w, left)) : offerUntil, dayIs: 'latest' };
 }
 
+/** What they know of what is said and of what it does to the company, until its accounts say so; the same for who is there and for who has left, who will find nothing else in the way on that day. */
+const blockOfTalk = (w: World, said: Told | null, isThere: boolean): TradingBlock | null =>
+  (said === null ? null : { why: 'talk', left: !isThere, day: nextQuarterStart(w.day), dayIs: isThere ? 'earliest' : 'exact', ...(said !== 'mine' && { said }) });
+
 /** Whose knowledge a trade of that holder is made with: for a holding who decides for it, or who leads it if its holders disagree. */
 const whoTrades = (w: World, holderId: Id): Id => voiceOf(w, holderId) ?? w.companies[holderId]!.ceoId;
 
@@ -312,8 +318,11 @@ export function mayTrade(w: World, traderId: Id, c: Company): { ok: true } | ({ 
     offerUntil: offeredUntil(w, personId, c),
   });
   if (block !== null) return { ok: false, ...block };
-  // Of what is said of them they know first how it ends, whether they have a post there or only lend it their face.
-  return toldBy(w, personId, c, quarterStart(w.day)) !== null ? { ok: false, why: 'talk', left: false, day: nextQuarterStart(w.day), dayIs: 'earliest' } : { ok: true };
+  // Of what is said of them they know first how it ends, whether they have a post there or only lend it their face, or did.
+  const said = toldBy(w, personId, c, quarterStart(w.day));
+  // Asked of few: it looks through all who lend their face to a company.
+  const talk = said === null ? null : blockOfTalk(w, said, holdsPost(w, personId, c.id) || isOurs(w, c) || toldOn(w, personId).includes(c));
+  return talk === null ? { ok: true } : { ok: false, ...talk };
 }
 
 /** The trades of who leaves a post: the block they would find, or, if none, until which day they could go on and from which they could again. */
@@ -323,8 +332,8 @@ export interface TradesOnceLeft {
   open: { until: Day; again: Day } | null;
 }
 
-function onceLeft(w: World, c: Company, ties: Ties): TradesOnceLeft {
-  const block = blockFor(w, c, ties);
+function onceLeft(w: World, c: Company, ties: Ties, said: Told | null): TradesOnceLeft {
+  const block = blockFor(w, c, ties) ?? blockOfTalk(w, said, ties.hasPost);
   const closes = block === null && c.listed;
   return { block, open: closes ? { until: quarterStart(w.day) + WINDOW_DAYS - 1, again: nextQuarterStart(w.day) } : null };
 }
@@ -338,7 +347,7 @@ export function ifWorkLeft(w: World, personId: Id, c: Company): TradesOnceLeft |
   return onceLeft(w, c, {
     hasPost: seatOf(c, personId) !== null, left: card !== null || isNoted(w, c) ? w.day : null, items: knowsOfItems(w, personId, c), card: false,
     settled: card !== null || knowsOfSettled(w, personId, c), offerUntil: offeredUntil(w, personId, c),
-  });
+  }, toldBy(w, personId, c, quarterStart(w.day), 'work'));
 }
 
 /** The same if they left the seat where they sit. Null for who does not sit there. */
@@ -348,7 +357,15 @@ export function ifSeatLeft(w: World, personId: Id, c: Company): TradesOnceLeft |
   return onceLeft(w, c, {
     hasPost, left: isNoted(w, c) ? w.day : null, items: hasItems(w, c), card: hasPost && openCardOf(w, personId, c) !== null, settled: knowsOfSettled(w, personId, c),
     offerUntil: offeredUntil(w, personId, c),
-  });
+  }, toldBy(w, personId, c, quarterStart(w.day)));
+}
+
+/** The same if they lent it their face no more: only where there is something that they know for that, and would go on binding them; null for whoever has a post there, or is bound by something else, for whom nothing changes. */
+export function ifFaceLeft(w: World, personId: Id, c: Company): TradesOnceLeft | null {
+  const today = mayTrade(w, personId, c);
+  if (holdsPost(w, personId, c.id) || (!today.ok && today.why !== 'talk')) return null;
+  const block = blockOfTalk(w, toldBy(w, personId, c, quarterStart(w.day), 'face'), false);
+  return block === null ? null : { block, open: null };
 }
 
 /** What a post there would keep somebody from today: trading but in the first days of a quarter, trading at all, or nothing. */

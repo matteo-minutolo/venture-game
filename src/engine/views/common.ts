@@ -235,8 +235,8 @@ export function stateOf(w: World, obs: Id) {
   return player?.id === obs ? player.state : null;
 }
 
-export const blockView = ({ why, left, day, dayIs }: TradingBlock): TradingBlockView =>
-  ({ why, left, dayIso: day === null ? null : isoFromDay(day), dayIs });
+export const blockView = ({ why, left, day, dayIs, said }: TradingBlock): TradingBlockView =>
+  ({ why, left, dayIso: day === null ? null : isoFromDay(day), dayIs, ...(said !== undefined && { said }) });
 
 export function tradesLeftView(then: TradesOnceLeft | null): TradesOnceLeftView | null {
   if (then === null) return null;

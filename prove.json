@@ -1,12 +1,19 @@
 {
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
+  "finale": true,
+  "minutes": 170,
+  "soak": {
+    "firstSeed": 1491,
+    "files": [
+      "houseRise",
+      "houseTricks",
+      "houseWorld",
+      "houses",
+      "holdingTricks",
+      "holdingSize",
+      "holdingQuarrel"
+    ]
+  },
+  "resume": [
+    53228330623
+  ]
 }

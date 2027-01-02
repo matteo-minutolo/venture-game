@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{"finale": true, "minutes": 170, "soak": {"firstSeed": 1491, "files": ["abilities", "births", "board", "boardSeats", "boardSignals", "careful", "early", "flipper", "fortunes", "inside", "jobs", "leaders", "longGame", "longWorld", "market", "passages", "patience", "player", "prelisting", "signals", "sought", "twins"]}}

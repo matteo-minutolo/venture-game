@@ -53,7 +53,8 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Nessuna risposta è la migliore in più di un caso su tre.** Negare una cosa vera costa in media una volta e mezzo quello che costa tacere.
 - **Con le critiche non ci si arricchisce**: né comprando azioni dopo, né nascondendosi mentre si trattano male le persone.
 - **Essere noti a tutti aiuta un po' ad assumere, sposarsi e conoscere gente.** Nella partita di mezzo non cambia niente; in media, dopo vent'anni, un ottavo in più.
-- **La prova finale, su mondi mai visti, deve ancora essere fatta.**
+- **La prova finale, su mondi mai guardati, conferma quasi tutto**: 384 controlli su 409.
+- **Chi parte già famoso negli affari può arrivare molto in alto**: dopo quindici anni, nel mondo di mezzo, un milione di follower e 73 mila euro l'anno. Volevamo fino a 60 mila.
 
 Misure e trucchi provati sono in `docs/calibrazione-strato-5b.md`.
 
